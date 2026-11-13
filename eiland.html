@@ -3543,7 +3543,10 @@ function updateStad(dt, t){
     doos(bak.steen, DK, voetH, 11 - PB, kx + 11 - DK / 2, T, kz - PB - (11 - PB) / 2);   // +x links van de poort
     doos(bak.steen, DK, voetH, 11 - PB, kx + 11 - DK / 2, T, kz + PB + (11 - PB) / 2);   // +x rechts van de poort
     doos(bak.steen, DK, voetH - PH, PB * 2, kx + 11 - DK / 2, T + PH, kz);              // boven de poort
-    { const bin = new THREE.BoxGeometry(22 - 2 * DK, voetH - 2, 22 - 2 * DK, 14, 10, 14); schaalDoosUV(bin, 22 - 2 * DK, voetH - 2, 22 - 2 * DK); bin.translate(kx, T + (voetH - 2) / 2, kz); bak.steenBinnen.push(bin); }   // de binnenkant
+    // 13 nov (Brian: "binnen lijkt het alsof er 2 muren in elkaar zitten"): de binnendoos lag precies óp de binnenkant van de
+    // buitenmuren en het plafond → de twee vlakken flikkerden door elkaar. Nu 3 cm naar binnen, dan zie je alleen de binnenmuur.
+    // Niet verder dan 3 cm: de banieren (5 cm), wandkleden (8 cm) en ramen (10 cm) hangen vlak voor de muur en moeten ervoor blijven.
+    { const BI = 0.03, bw = 22 - 2 * DK - 2 * BI, bh = voetH - 2 - BI; const bin = new THREE.BoxGeometry(bw, bh, bw, 14, 10, 14); schaalDoosUV(bin, bw, bh, bw); bin.translate(kx, T + bh / 2, kz); bak.steenBinnen.push(bin); }   // de binnenkant
     doos(bak.steen, 22, 2, 22, kx, T + voetH - 2, kz);                   // plafond/vloer van de toren (dicht, op het trapgat na)
     // botsen: de muren apart, zodat de poort open is
     bots(kx - 11, kx + 11, kz - 11, kz - 11 + DK, T - 1, T + voetH); bots(kx - 11, kx + 11, kz + 11 - DK, kz + 11, T - 1, T + voetH);
