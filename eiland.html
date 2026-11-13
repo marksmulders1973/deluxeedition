@@ -61,6 +61,11 @@
   #itemShop{position:fixed;bottom:14px;left:14px;z-index:13;display:none;font-size:15px;font-weight:900;letter-spacing:1px;cursor:default;
             background:rgba(0,0,0,0.45);border:1px solid rgba(255,255,255,0.25);border-radius:12px;padding:9px 14px;color:#fff;font-family:inherit}
   @media (pointer:coarse){ #itemShop{bottom:146px;left:18px} }   /* op de telefoon net boven het loop-rondje */
+  #itemShop{cursor:pointer}
+  /* het blauwe scherm van de shop: nog leeg, alleen een kruisje om terug te gaan */
+  #shopScherm{position:fixed;inset:0;z-index:45;display:none;background:#1e63ff}
+  #shopDicht{position:absolute;top:14px;right:14px;width:48px;height:48px;border-radius:50%;border:2px solid rgba(255,255,255,0.6);
+             background:rgba(0,0,0,0.25);color:#fff;font-size:22px;font-weight:900;cursor:pointer;font-family:inherit}
 
   /* ── telefoon-knoppen: alleen op aanraakschermen ── */
   /* 🔒 ADMIN PANEEL op het eiland — alleen voor NovaX (Brian 6 sep), zelfde regenboog-AP als in de lobby */
@@ -147,6 +152,7 @@
 <div id="doodScherm"><div class="kop">🔥 Je bent in de lava gevallen!</div><div class="sub">je begint zo weer op het strand…</div></div>
 <div id="geluidKnop">🔊</div>
 <button id="itemShop" type="button" tabindex="-1">🛒 ITEM SHOP</button>
+<div id="shopScherm"><button id="shopDicht" type="button" title="terug naar het eiland">✕</button></div>
 
 <div id="joy" class="touch-ui"><div id="joyStick"></div></div>
 <button id="springKnop" class="touch-ui">⤴️</button>
@@ -8168,7 +8174,7 @@ document.addEventListener('mousemove', e => {
 // telefoon: vegen op de rechterhelft = kijken
 const kijkVingers = new Map();
 addEventListener('touchstart', e => {
-  if(e.target.closest && e.target.closest('#joy,#springKnop,#slaKnop,#craftKnop,#crafter,#geluidKnop,#itemShop,#start,#winscherm,#thuis')) return;
+  if(e.target.closest && e.target.closest('#joy,#springKnop,#slaKnop,#craftKnop,#crafter,#geluidKnop,#itemShop,#shopScherm,#start,#winscherm,#thuis')) return;
   for(const t of e.changedTouches){
     if(t.clientX > innerWidth/2) kijkVingers.set(t.identifier, {x: t.clientX, y: t.clientY});
   }
@@ -8539,6 +8545,16 @@ document.getElementById('geluidKnop').addEventListener('click', () => {
   geluidAan = !geluidAan;
   if(zeeGain) zeeGain.gain.value = geluidAan ? 0.11 : 0;
   document.getElementById('geluidKnop').textContent = geluidAan ? '🔊' : '🔇';
+});
+// ITEM SHOP (Brian 13 nov): klik = een blauw scherm over het hele spel, kruisje = terug. Er staat nog niets in.
+document.getElementById('itemShop').addEventListener('click', (e) => {
+  e.currentTarget.blur();
+  if(document.pointerLockElement) document.exitPointerLock();
+  document.getElementById('shopScherm').style.display = 'block';
+});
+document.getElementById('shopDicht').addEventListener('click', (e) => {
+  e.stopPropagation(); e.currentTarget.blur();
+  document.getElementById('shopScherm').style.display = 'none';
 });
 
 // ══════════════════════════════════════════════════════════════════
