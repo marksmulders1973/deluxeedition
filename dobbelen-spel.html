@@ -24,10 +24,13 @@
   #zelfKnop { position: fixed; left: 50%; bottom: 22px; translate: -50% 0; font-size: 16px; padding: 12px 22px; color: #8f0b20;
               background: #fff; box-shadow: 0 4px 0 #6d0716; white-space: nowrap; }
   #zelfKnop:active { box-shadow: 0 1px 0 #6d0716; }
-  #zelf { display: none; flex-direction: column; align-items: center; gap: 26px; min-height: min(56vw, 44vh, 320px); justify-content: center; padding: 0 16px; }
+  #zelf { display: none; flex-direction: column; align-items: center; gap: 22px; min-height: min(56vw, 44vh, 320px); justify-content: center; padding: 0 16px; }
   #zelf .tekst { font-size: clamp(26px, 7vw, 42px); font-weight: 800; text-shadow: 0 3px 0 rgba(77,6,18,.45); }
   #verder { font-size: 22px; padding: 16px 44px; color: #fff; background: #146b3a; box-shadow: 0 5px 0 #0c4a27; }
   #verder:active { box-shadow: 0 1px 0 #0c4a27; }
+  /* Stap 25 (13 nov): bij "Je dobbelt zelf" kun je ook kiezen "Ik heb een zes gegooid" → het gouden scherm, net als bij een zes op het scherm. */
+  #zelfZes { font-size: clamp(17px, 4.6vw, 22px); padding: 16px 26px; color: #6d0716; background: #f1cd55; box-shadow: 0 5px 0 #a87d12; }
+  #zelfZes:active { box-shadow: 0 1px 0 #a87d12; }
   body.zelf #steen, body.zelf #zelfKnop { display: none; }
   /* Stap 8 (10 nov): bij een zes wordt het scherm goud, met "Pak een cadeau" en onderin "Merry Christmas". Tik om verder te gaan. */
   #cadeau, #merry { display: none; position: relative; z-index: 2; color: #8f0b20; font-weight: 900; }
@@ -133,7 +136,7 @@
   <rect x="27" y="23" width="146" height="146" rx="26" fill="none" stroke="#ffffff" stroke-width="3" opacity=".8"/>
   <g id="ogen" fill="url(#oog)"></g>
 </svg>
-<div id="zelf"><div class="tekst">Je dobbelt zelf</div><button class="knop" id="verder">VERDER</button></div>
+<div id="zelf"><div class="tekst">Je dobbelt zelf</div><button class="knop" id="zelfZes">🎲 IK HEB EEN ZES GEGOOID</button><button class="knop" id="verder">VERDER</button></div>
 <button class="knop" id="zelfKnop">ZELF DOBBELEN</button>
 <div id="merry">Merry Christmas</div>
 <svg id="kerstman" viewBox="0 0 310 340" role="img" aria-label="kerstman">
@@ -264,6 +267,14 @@ document.getElementById('zelfKnop').addEventListener('click', () => { if (!bezig
 document.getElementById('verder').addEventListener('click', () => {
   document.body.classList.remove('zelf');
   if (namen.length) { beurt = (beurt + 1) % namen.length; toonBeurt(); }
+});
+// Stap 25: zelf een zes gegooid met een echte dobbelsteen. Zelfde als een zes op het scherm: goud, cadeautje eraf, tik = de volgende.
+document.getElementById('zelfZes').addEventListener('click', () => {
+  if (bezig) return;
+  bezig = true;
+  document.body.classList.remove('zelf');
+  toon(6);
+  goudAan();
 });
 toon(5);
 toonBeurt();
