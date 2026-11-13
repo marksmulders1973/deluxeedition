@@ -66,11 +66,19 @@
   #shopScherm{position:fixed;inset:0;z-index:45;display:none;background:#1e63ff}
   #shopScherm{overflow:auto;padding:22px 18px 30px;box-sizing:border-box}
   #shopScherm h2{margin:6px 0 20px;text-align:center;color:#fff;font-size:clamp(24px,5vw,38px);font-weight:900;letter-spacing:3px}
-  /* de vakjes: nog leeg, hier komen later de spullen in */
-  #shopVakjes{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;max-width:900px;margin:0 auto}
-  @media (max-width:700px){ #shopVakjes{grid-template-columns:repeat(2,1fr);gap:12px} }
-  .shopVak{aspect-ratio:1/1.15;border-radius:18px;background:rgba(255,255,255,0.14);border:2px solid rgba(255,255,255,0.45);
+  /* De vakjes (nog leeg, hier komen later de spullen in). Drie maten, net als in een echte item shop:
+     .shopVak = klein (1 breed, 1 hoog) · .shopVak.breed = 2 breed · .shopVak.groot = 2 breed en 2 hoog.
+     Het rooster is 6 vakjes breed (telefoon: 2). De rijhoogte is uitgerekend uit de breedte, zodat een klein vakje altijd dezelfde vorm heeft. */
+  #shopVakjes{--kol:6;--gat:16px;--breed:min(100vw - 36px, 1400px);
+              display:grid;grid-template-columns:repeat(var(--kol),1fr);gap:var(--gat);grid-auto-flow:dense;
+              grid-auto-rows:calc((var(--breed) - (var(--kol) - 1) * var(--gat)) / var(--kol) * 1.15);
+              width:var(--breed);margin:0 auto}
+  @media (max-width:1000px){ #shopVakjes{--kol:4} }
+  @media (max-width:700px){ #shopVakjes{--kol:2;--gat:12px} }
+  .shopVak{border-radius:18px;background:rgba(255,255,255,0.14);border:2px solid rgba(255,255,255,0.45);
            box-shadow:inset 0 0 0 4px rgba(0,0,0,0.10), 0 8px 18px rgba(0,0,40,0.25)}
+  .shopVak.breed{grid-column:span 2}
+  .shopVak.groot{grid-column:span 2;grid-row:span 2}
   #shopDicht{position:absolute;top:14px;right:14px;width:48px;height:48px;border-radius:50%;border:2px solid rgba(255,255,255,0.6);
              background:rgba(0,0,0,0.25);color:#fff;font-size:22px;font-weight:900;cursor:pointer;font-family:inherit}
 
@@ -161,7 +169,7 @@
 <button id="itemShop" type="button" tabindex="-1">🛒 ITEM SHOP</button>
 <div id="shopScherm"><button id="shopDicht" type="button" title="terug naar het eiland">✕</button>
   <h2>🛒 ITEM SHOP</h2>
-  <div id="shopVakjes"><div class="shopVak"></div><div class="shopVak"></div><div class="shopVak"></div><div class="shopVak"></div><div class="shopVak"></div><div class="shopVak"></div><div class="shopVak"></div><div class="shopVak"></div></div>
+  <div id="shopVakjes"><div class="shopVak groot"></div><div class="shopVak breed"></div><div class="shopVak breed"></div><div class="shopVak"></div><div class="shopVak"></div><div class="shopVak"></div><div class="shopVak"></div><div class="shopVak"></div><div class="shopVak"></div><div class="shopVak"></div><div class="shopVak"></div><div class="shopVak"></div><div class="shopVak"></div></div>
 </div>
 
 <div id="joy" class="touch-ui"><div id="joyStick"></div></div>
