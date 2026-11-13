@@ -64,6 +64,13 @@
   #itemShop{cursor:pointer}
   /* het blauwe scherm van de shop: nog leeg, alleen een kruisje om terug te gaan */
   #shopScherm{position:fixed;inset:0;z-index:45;display:none;background:#1e63ff}
+  #shopScherm{overflow:auto;padding:22px 18px 30px;box-sizing:border-box}
+  #shopScherm h2{margin:6px 0 20px;text-align:center;color:#fff;font-size:clamp(24px,5vw,38px);font-weight:900;letter-spacing:3px}
+  /* de vakjes: nog leeg, hier komen later de spullen in */
+  #shopVakjes{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;max-width:900px;margin:0 auto}
+  @media (max-width:700px){ #shopVakjes{grid-template-columns:repeat(2,1fr);gap:12px} }
+  .shopVak{aspect-ratio:1/1.15;border-radius:18px;background:rgba(255,255,255,0.14);border:2px solid rgba(255,255,255,0.45);
+           box-shadow:inset 0 0 0 4px rgba(0,0,0,0.10), 0 8px 18px rgba(0,0,40,0.25)}
   #shopDicht{position:absolute;top:14px;right:14px;width:48px;height:48px;border-radius:50%;border:2px solid rgba(255,255,255,0.6);
              background:rgba(0,0,0,0.25);color:#fff;font-size:22px;font-weight:900;cursor:pointer;font-family:inherit}
 
@@ -152,7 +159,10 @@
 <div id="doodScherm"><div class="kop">🔥 Je bent in de lava gevallen!</div><div class="sub">je begint zo weer op het strand…</div></div>
 <div id="geluidKnop">🔊</div>
 <button id="itemShop" type="button" tabindex="-1">🛒 ITEM SHOP</button>
-<div id="shopScherm"><button id="shopDicht" type="button" title="terug naar het eiland">✕</button></div>
+<div id="shopScherm"><button id="shopDicht" type="button" title="terug naar het eiland">✕</button>
+  <h2>🛒 ITEM SHOP</h2>
+  <div id="shopVakjes"><div class="shopVak"></div><div class="shopVak"></div><div class="shopVak"></div><div class="shopVak"></div><div class="shopVak"></div><div class="shopVak"></div><div class="shopVak"></div><div class="shopVak"></div></div>
+</div>
 
 <div id="joy" class="touch-ui"><div id="joyStick"></div></div>
 <button id="springKnop" class="touch-ui">⤴️</button>
