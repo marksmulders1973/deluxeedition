@@ -80,6 +80,9 @@
   /* een plaatje in een vakje (13 nov: de man in pak, een echte 3D-kantoorman uit de wolkenkrabbers, als foto in shop/man-in-pak.png) */
   .shopVak{position:relative;overflow:hidden}
   .shopVak img{position:absolute;left:0;bottom:0;width:100%;height:100%;object-fit:cover;display:block;transform:scale(1.32);transform-origin:50% 6%;pointer-events:none;user-select:none}
+  /* de prijs: een balkje onderin het vakje, onder het plaatje */
+  .shopVak .prijs{position:absolute;left:0;right:0;bottom:0;padding:7px 4px 8px;text-align:center;color:#fff;font-weight:900;font-size:clamp(15px,1.6vw,21px);letter-spacing:1px;
+                  background:rgba(6,20,70,0.82);border-top:2px solid rgba(255,255,255,0.35)}
   .shopVak.breed{grid-column:span 2}
   .shopVak.groot{grid-column:span 2;grid-row:span 2}
   #shopDicht{position:absolute;top:14px;right:14px;width:48px;height:48px;border-radius:50%;border:2px solid rgba(255,255,255,0.6);
@@ -172,7 +175,7 @@
 <button id="itemShop" type="button" tabindex="-1">🛒 ITEM SHOP</button>
 <div id="shopScherm"><button id="shopDicht" type="button" title="terug naar het eiland">✕</button>
   <h2>🛒 ITEM SHOP</h2>
-  <div id="shopVakjes"><div class="shopVak groot"></div><div class="shopVak breed"></div><div class="shopVak breed"></div><div class="shopVak" id="shopManInPak"><img src="shop/man-in-pak.png" alt="man in pak" draggable="false"></div><div class="shopVak"></div><div class="shopVak"></div><div class="shopVak"></div><div class="shopVak"></div><div class="shopVak"></div><div class="shopVak"></div><div class="shopVak"></div><div class="shopVak"></div><div class="shopVak"></div></div>
+  <div id="shopVakjes"><div class="shopVak groot"></div><div class="shopVak breed"></div><div class="shopVak breed"></div><div class="shopVak" id="shopManInPak"><img src="shop/man-in-pak.png" alt="man in pak" draggable="false"><div class="prijs">800$</div></div><div class="shopVak"></div><div class="shopVak"></div><div class="shopVak"></div><div class="shopVak"></div><div class="shopVak"></div><div class="shopVak"></div><div class="shopVak"></div><div class="shopVak"></div><div class="shopVak"></div></div>
 </div>
 
 <div id="joy" class="touch-ui"><div id="joyStick"></div></div>
