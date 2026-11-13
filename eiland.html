@@ -57,6 +57,11 @@
   #geluidKnop{position:fixed;bottom:14px;right:14px;z-index:13;display:none;font-size:20px;cursor:pointer;
               background:rgba(0,0,0,0.45);border:1px solid rgba(255,255,255,0.25);border-radius:12px;padding:8px 12px;color:#fff}
 
+  /* ── ITEM SHOP linksonder (Brian 13 nov): de knop staat er, je kunt er nog niets mee ── */
+  #itemShop{position:fixed;bottom:14px;left:14px;z-index:13;display:none;font-size:15px;font-weight:900;letter-spacing:1px;cursor:default;
+            background:rgba(0,0,0,0.45);border:1px solid rgba(255,255,255,0.25);border-radius:12px;padding:9px 14px;color:#fff;font-family:inherit}
+  @media (pointer:coarse){ #itemShop{bottom:146px;left:18px} }   /* op de telefoon net boven het loop-rondje */
+
   /* ── telefoon-knoppen: alleen op aanraakschermen ── */
   /* 🔒 ADMIN PANEEL op het eiland — alleen voor NovaX (Brian 6 sep), zelfde regenboog-AP als in de lobby */
   #apKnop{position:fixed;top:12px;left:236px;z-index:16;display:none;background:rgba(0,0,0,0.45);border:1px solid rgba(255,255,255,0.25);border-radius:10px;padding:7px 12px;cursor:pointer;font-size:14px;font-weight:900;letter-spacing:3px;}
@@ -141,6 +146,7 @@
 <div id="zwemBalk">🏊 je zwemt!</div>
 <div id="doodScherm"><div class="kop">🔥 Je bent in de lava gevallen!</div><div class="sub">je begint zo weer op het strand…</div></div>
 <div id="geluidKnop">🔊</div>
+<button id="itemShop" type="button" tabindex="-1">🛒 ITEM SHOP</button>
 
 <div id="joy" class="touch-ui"><div id="joyStick"></div></div>
 <button id="springKnop" class="touch-ui">⤴️</button>
@@ -8162,7 +8168,7 @@ document.addEventListener('mousemove', e => {
 // telefoon: vegen op de rechterhelft = kijken
 const kijkVingers = new Map();
 addEventListener('touchstart', e => {
-  if(e.target.closest && e.target.closest('#joy,#springKnop,#slaKnop,#craftKnop,#crafter,#geluidKnop,#start,#winscherm,#thuis')) return;
+  if(e.target.closest && e.target.closest('#joy,#springKnop,#slaKnop,#craftKnop,#crafter,#geluidKnop,#itemShop,#start,#winscherm,#thuis')) return;
   for(const t of e.changedTouches){
     if(t.clientX > innerWidth/2) kijkVingers.set(t.identifier, {x: t.clientX, y: t.clientY});
   }
@@ -8543,7 +8549,7 @@ let gestart = false, vorigeTijd = 0, schaduwTeller = 0;
 document.querySelector('#start .knop').addEventListener('click', () => {
   gestart = true; apToon();
   document.getElementById('start').style.display = 'none';
-  for(const id of ['thuis','teller','geluidKnop','houtTeller']) document.getElementById(id).style.display = 'block';
+  for(const id of ['thuis','teller','geluidKnop','houtTeller','itemShop']) document.getElementById(id).style.display = 'block';
   toonHout();
   updateTeller();
   startGeluid();
