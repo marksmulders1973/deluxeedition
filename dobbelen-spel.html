@@ -221,6 +221,13 @@ function toonBeurt() {
   beurtVak.querySelector('.klein').textContent = namen.length ? 'Aan de beurt' : 'Nog geen namen ingevuld';
   beurtVak.querySelector('.naam').textContent = namen.length ? namen[beurt] : ''; // textContent: een naam kan nooit als code worden uitgevoerd
   beurtVak.classList.remove('wissel'); void beurtVak.offsetWidth; beurtVak.classList.add('wissel');
+  toonVraag();
+}
+// Stap 26 (13 nov, Brian): een nieuwe beurt begint met een vraagteken op de steen, zodat je de worp van de vorige speler niet meer ziet.
+function toonVraag() {
+  getal = 0;
+  ogen.innerHTML = '<text x="100" y="98" text-anchor="middle" dominant-baseline="central" font-size="118" font-weight="900" font-family="Segoe UI, Arial, sans-serif" fill="#1a1a1a">?</text>';
+  steen.setAttribute('aria-label', 'dobbelsteen: nog niet gegooid');
 }
 
 function toon(n) {
@@ -276,7 +283,6 @@ document.getElementById('zelfZes').addEventListener('click', () => {
   toon(6);
   goudAan();
 });
-toon(5);
 toonBeurt();
 
 // Hoeveel cadeautjes er zijn (ingevuld bij de namen).
