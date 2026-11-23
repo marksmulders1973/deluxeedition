@@ -413,7 +413,7 @@ function updateKasteel(dt, t){
     S.pts.geometry.attributes.position.needsUpdate = true;
   }
   if(A.doom){                                                // 👑 Doom ademt en zijn hoofd volgt je door de zaal
-    const D = A.doom; D.romp.scale.y = 1 + 0.011 * Math.sin(t * 1.2); D.romp.rotation.x = Math.sin(t * 0.43) * 0.012;
+    const D = A.doom; D.romp.scale.y = (D.s || 1) * (1 + 0.011 * Math.sin(t * 1.2)); D.romp.rotation.x = Math.sin(t * 0.43) * 0.012;
     if(A.oogMat){ const gl = 0.72 + 0.28 * Math.sin(t * 2.3) * Math.sin(t * 0.71); A.oogMat.color.setRGB(0.78 * gl, gl, 0.48 * gl); }   // de ogen gloeien op en neer
     camera.getWorldPosition(D.a); D.kop.getWorldPosition(D.b);
     const dx = D.a.x - D.b.x, dy = D.a.y - D.b.y, dz = D.a.z - D.b.z, afst = Math.hypot(dx, dz);
@@ -4125,10 +4125,12 @@ function updateStad(dt, t){
       // 23 nov (ronde 2, "nog realistischer"): Doom LEEFT. De benen staan vast, maar de romp en het hoofd zijn losse
       // groepen: hij ademt (de schouders gaan heel licht op en neer) en zijn hoofd draait met je mee als je door de
       // zaal loopt. Het harnas is donker wapenstaal met ringen en klinknagels, de mantel valt breder over de troon.
-      { const hx = tx - 0.5, hy = TY + 1.2, ST = bak.harnas, GR = bak.doomStof;
+      // 23 nov (ronde 4, Brian: "nog realistischer en wat kleiner"): Doom is 20 % kleiner (SC). Zijn voeten rusten nu op een
+      // voetenbank, zijn armen liggen wijder zodat de handen nog steeds op de leuningen liggen.
+      { const SC = 0.8, hx = tx - 0.6, hy = TY + 1.17, ST = bak.harnas, GR = bak.doomStof;
         const ROMP = {staal: [], stof: [], goud: [], donker: []}, naarRomp = new Map([[ST, ROMP.staal], [GR, ROMP.stof], [bak.goud, ROMP.goud], [bak.donker, ROMP.donker]]);
         let inRomp = false;
-        const voeg = (g, lijst) => { const gg = g.index ? g.toNonIndexed() : g; if(inRomp){ naarRomp.get(lijst).push(gg); return; } gg.translate(hx, hy, kz); lijst.push(gg); };
+        const voeg = (g, lijst) => { const gg = g.index ? g.toNonIndexed() : g; if(inRomp){ naarRomp.get(lijst).push(gg); return; } gg.scale(SC, SC, SC); gg.translate(hx, hy, kz); lijst.push(gg); };
         const lid = (p0, p1, r0, r1, lijst = ST, seg = 10) => { const d = new THREE.Vector3(p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]), L = d.length(); const g = new THREE.CylinderGeometry(r1, r0, L, seg); g.applyMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()))); g.translate((p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2, (p0[2] + p1[2]) / 2); voeg(g, lijst); };
         const bol = (px, py, pz, rr, a = 1, b = 1, c = 1, lijst = ST) => { const g = new THREE.SphereGeometry(rr, 12, 9); g.scale(a, b, c); g.translate(px, py, pz); voeg(g, lijst); };
         const blok = (w, h, d, px, py, pz, lijst = ST, rz = 0) => { const g = new THREE.BoxGeometry(w, h, d); if(rz) g.rotateZ(rz); g.translate(px, py, pz); voeg(g, lijst); };
@@ -4163,11 +4165,11 @@ function updateStad(dt, t){
         // armen: schouderstuk, bovenarm, elleboog, onderarm met handschoen op de leuning, hand om de knop
         for(const k of [-1, 1]){
           bol(0, 1.22, k * 0.64, 0.29, 1, 0.85, 1.05); bol(0, 1.2, k * 0.64, 0.33, 0.9, 0.5, 1.0);
-          lid([0, 1.15, k * 0.66], [0.04, 0.5, k * 0.98], 0.19, 0.17); bol(0.04, 0.48, k * 0.98, 0.19);
-          lid([0.04, 0.48, k * 0.98], [0.82, 0.36, k * 1.02], 0.19, 0.15); lid([0.1, 0.47, k * 0.98], [0.4, 0.43, k * 1.0], 0.24, 0.2);
-          blok(0.3, 0.11, 0.37, 0.95, 0.44, k * 1.02); for(let v = 0; v < 4; v++){ const vz = k * 1.02 + (v - 1.5) * 0.088; bol(1.09, 0.47, vz, 0.045); blok(0.17, 0.075, 0.075, 1.17, 0.44, vz, ST, -0.25); blok(0.075, 0.17, 0.075, 1.25, 0.34, vz, ST, 0.2); }
-          blok(0.16, 0.08, 0.08, 0.98, 0.3, k * 0.86);                                                          // duim
-          for(const [px, py, pz, rr] of [[0.02, 0.85, 0.8, 0.2], [0.5, 0.41, 1.005, 0.185], [0.7, 0.38, 1.015, 0.17]]){ const rg = new THREE.TorusGeometry(rr, 0.022, 5, 14); rg.rotateY(Math.PI / 2); rg.translate(px, py, k * pz); voeg(rg, ST); }   // ringen om de arm
+          lid([0, 1.15, k * 0.66], [0.04, 0.5, k * 1.2], 0.19, 0.17); bol(0.04, 0.48, k * 1.2, 0.19);
+          lid([0.04, 0.48, k * 1.2], [0.82, 0.36, k * 1.26], 0.19, 0.15); lid([0.1, 0.47, k * 1.2], [0.4, 0.43, k * 1.24], 0.24, 0.2);
+          blok(0.3, 0.11, 0.37, 0.95, 0.44, k * 1.26); for(let v = 0; v < 4; v++){ const vz = k * 1.26 + (v - 1.5) * 0.088; bol(1.09, 0.47, vz, 0.045); blok(0.17, 0.075, 0.075, 1.17, 0.44, vz, ST, -0.25); blok(0.075, 0.17, 0.075, 1.25, 0.34, vz, ST, 0.2); }
+          blok(0.16, 0.08, 0.08, 0.98, 0.3, k * 1.1);                                                          // duim
+          for(const [px, py, pz, rr] of [[0.02, 0.85, 0.92, 0.2], [0.5, 0.41, 1.235, 0.185], [0.7, 0.38, 1.25, 0.17]]){ const rg = new THREE.TorusGeometry(rr, 0.022, 5, 14); rg.rotateY(Math.PI / 2); rg.translate(px, py, k * pz); voeg(rg, ST); }   // ringen om de arm
           for(let v = 0; v < 5; v++){ const a = v / 4 * Math.PI - Math.PI / 2; bol(Math.cos(a) * 0.27, 1.26, k * 0.64 + Math.sin(a) * 0.3, 0.028); }                                                   // klinknagels op het schouderstuk
         }
         // nek, kap en het masker
@@ -4183,13 +4185,18 @@ function updateStad(dt, t){
         lid([0.4, 1.12, -0.26], [0.4, 1.12, 0.26], 0.022, 0.022, bak.goud, 6);
         blok(0.03, 0.05, 0.62, 1.2, -0.44, 0, bak.goud); blok(0.1, 0.24, 0.1, 0.16, 0.28, 0.52, ST);          // gouden zoom aan de slip, kolf van het pistool in de holster
         // het hoofd: los, zodat het kan draaien (de donkere delen en de ogen plukken we terug uit de grote lijsten)
+        inRomp = false;
+        // de voetenbank: staal met gouden knoppen en een rood kussen (staat vast op de trede, schaalt niet mee)
+        doos(bak.masker, 0.95, 0.14, 1.1, tx + 0.52, TY, kz, 0, 1.5); doos(bak.roodDonker, 0.85, 0.07, 1.0, tx + 0.52, TY + 0.14, kz, 0, 1);
+        for(const fx of [-0.42, 0.42]) for(const fz of [-0.5, 0.5]){ const kn = new THREE.SphereGeometry(0.07, 8, 6); kn.translate(tx + 0.52 + fx, TY + 0.07, kz + fz); bak.goud.push(kn); }
         const KOP = {staal: [], stof: []}, nD = bak.donker.length, nO = bak.oog.length;
         masker3D(0, 0, 0, Math.PI / 2, 0.34, KOP.staal, KOP.stof);
         KOP.donker = bak.donker.splice(nD); KOP.oog = bak.oog.splice(nO);
+        { const voering = new THREE.TorusGeometry(0.287, 0.034, 6, 22); voering.scale(1, 1.36, 1); voering.rotateY(Math.PI / 2); voering.translate(0.085, 0.02, 0); KOP.donker.push(voering.toNonIndexed()); }   // schaduwrand: de binnenkant van de kap is donker
         const groep = (emmers, matten) => { const gr = new THREE.Group(); for(const naam in emmers){ if(!emmers[naam].length) continue; const m = new THREE.Mesh(voegSamen(emmers[naam]), matten[naam]); m.castShadow = naam !== 'oog'; m.receiveShadow = true; gr.add(m); } return gr; };
-        const romp = groep(ROMP, {staal: harnasMat, stof: doomStofMat, goud: goudMat, donker: donkerMat}); romp.position.set(hx, hy, kz);
+        const romp = groep(ROMP, {staal: harnasMat, stof: doomStofMat, goud: goudMat, donker: donkerMat}); romp.position.set(hx, hy, kz); romp.scale.set(SC, SC, SC);
         const kop = groep(KOP, {staal: maskerMat, stof: doomStofMat, donker: donkerMat, oog: oogMat}); kop.position.set(0.07, 1.84, 0); romp.add(kop);
-        G.add(romp); KASTEEL_ANIM.doom = {romp, kop, yaw: 0, knik: 0, a: new THREE.Vector3(), b: new THREE.Vector3()};
+        G.add(romp); KASTEEL_ANIM.doom = {romp, kop, s: SC, yaw: 0, knik: 0, a: new THREE.Vector3(), b: new THREE.Vector3()};
       }
     }
     // kandelaars naast de treden en twee kettingen met lampen aan het plafond boven de troon
