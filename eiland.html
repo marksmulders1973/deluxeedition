@@ -4277,7 +4277,11 @@ function updateStad(dt, t){
           const D = KASTEEL_ANIM.doom, mdl = gltf.scene, SM = 1.1, B = (n) => mdl.getObjectByName('mixamorig' + n);
           // kleuren naar het voorbeeldbeeld van Mark en Brian: donker olijfgroen doek, donker staal met een bronzen gloed, leer en bont
           const staalD = harnasBinnen.clone(); staalD.color.setHex(0x8f8577); staalD.metalness = 0.92; staalD.roughness = 0.3; staalD.envMapIntensity = 1.25;
-          const stof = doomStofMat.clone(); stof.color.setHex(0x9a8f60); stof.emissive = new THREE.Color(0x221a07);   // olijfgroen in plaats van grasgroen
+          // 23 nov (Brian: "maak alles wat donkergroen is bij hem rood"): zijn doek is nu donkerrood, met dezelfde geweven draadjes
+          const stof = (() => { const c = canvas(256, 256), g = c.getContext('2d'); g.fillStyle = '#7a1616'; g.fillRect(0, 0, 256, 256);
+            for(let i = 0; i < 9000; i++){ g.fillStyle = Math.random() < 0.5 ? `rgba(0,0,0,${0.05 + Math.random() * 0.14})` : `rgba(255,150,130,${0.02 + Math.random() * 0.07})`; g.fillRect(Math.random() * 256, Math.random() * 256, 1, 2 + Math.random() * 4); }
+            for(let y = 0; y < 256; y += 3){ g.fillStyle = 'rgba(0,0,0,0.07)'; g.fillRect(0, y, 256, 1); }
+            const m = doomStofMat.clone(); m.map = tex(c); m.bumpMap = m.map; m.emissive = new THREE.Color(0x1c0505); return m; })();
           const leer = new THREE.MeshStandardMaterial({color: 0x4a2f1c, roughness: 0.75}), bont = new THREE.MeshStandardMaterial({color: 0xd9d1b9, roughness: 1, flatShading: true});
           const huid = staalD.clone(); huid.skinning = true; const scharnier = staalD.clone(); scharnier.skinning = true; scharnier.color.setHex(0x4d4a46);
           mdl.traverse((o) => { if(o.isSkinnedMesh){ o.material = /Joints/.test(o.name) ? scharnier : huid; o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; } });
