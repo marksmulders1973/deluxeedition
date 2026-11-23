@@ -4101,6 +4101,7 @@ function updateStad(dt, t){
     // een hoge rugleuning die uitloopt in een spitsboog, met een gouden rand en een paneel van rood fluweel,
     // twee hoge torenspitsen ernaast, armleuningen met gouden knoppen, klauwpoten, kussens, en het gouden masker.
     { const TY = vloerY + 0.8, S = bak.masker;
+      const _n0 = {}; for(const nm in bak) _n0[nm] = bak[nm].length;      // onthouden wat er al was: alles wat hierna komt, wordt aan het eind verkleind
       doos(S, 1.7, 0.75, 2.0, tx - 0.35, TY, kz, 0, 1.5); doos(bak.donker, 1.74, 0.1, 2.04, tx - 0.35, TY + 0.3, kz, 0, 1);
       doos(bak.goud, 0.05, 0.5, 1.5, tx + 0.52, TY + 0.12, kz, 0, 1);
       doos(bak.roodDonker, 1.4, 0.22, 1.55, tx - 0.3, TY + 0.75, kz, 0, 1);                                    // zitkussen
@@ -4127,7 +4128,7 @@ function updateStad(dt, t){
       // zaal loopt. Het harnas is donker wapenstaal met ringen en klinknagels, de mantel valt breder over de troon.
       // 23 nov (ronde 4, Brian: "nog realistischer en wat kleiner"): Doom is 20 % kleiner (SC). Zijn voeten rusten nu op een
       // voetenbank, zijn armen liggen wijder zodat de handen nog steeds op de leuningen liggen.
-      { const SC = 0.8, hx = tx - 0.6, hy = TY + 1.17, ST = bak.harnas, GR = bak.doomStof;
+      { const SC = 0.8, hx = tx - 0.3, hy = TY + 1.17, ST = bak.harnas, GR = bak.doomStof;
         const ROMP = {staal: [], stof: [], goud: [], donker: []}, naarRomp = new Map([[ST, ROMP.staal], [GR, ROMP.stof], [bak.goud, ROMP.goud], [bak.donker, ROMP.donker]]);
         let inRomp = false;
         const voeg = (g, lijst) => { const gg = g.index ? g.toNonIndexed() : g; if(inRomp){ naarRomp.get(lijst).push(gg); return; } gg.scale(SC, SC, SC); gg.translate(hx, hy, kz); lijst.push(gg); };
@@ -4187,8 +4188,8 @@ function updateStad(dt, t){
         // het hoofd: los, zodat het kan draaien (de donkere delen en de ogen plukken we terug uit de grote lijsten)
         inRomp = false;
         // de voetenbank: staal met gouden knoppen en een rood kussen (staat vast op de trede, schaalt niet mee)
-        doos(bak.masker, 0.95, 0.14, 1.1, tx + 0.52, TY, kz, 0, 1.5); doos(bak.roodDonker, 0.85, 0.07, 1.0, tx + 0.52, TY + 0.14, kz, 0, 1);
-        for(const fx of [-0.42, 0.42]) for(const fz of [-0.5, 0.5]){ const kn = new THREE.SphereGeometry(0.07, 8, 6); kn.translate(tx + 0.52 + fx, TY + 0.07, kz + fz); bak.goud.push(kn); }
+        doos(bak.masker, 0.95, 0.14, 1.1, tx + 0.88, TY, kz, 0, 1.5); doos(bak.roodDonker, 0.85, 0.07, 1.0, tx + 0.88, TY + 0.14, kz, 0, 1);
+        for(const fx of [-0.42, 0.42]) for(const fz of [-0.5, 0.5]){ const kn = new THREE.SphereGeometry(0.07, 8, 6); kn.translate(tx + 0.88 + fx, TY + 0.07, kz + fz); bak.goud.push(kn); }
         const KOP = {staal: [], stof: []}, nD = bak.donker.length, nO = bak.oog.length;
         masker3D(0, 0, 0, Math.PI / 2, 0.34, KOP.staal, KOP.stof);
         KOP.donker = bak.donker.splice(nD); KOP.oog = bak.oog.splice(nO);
@@ -4198,10 +4199,19 @@ function updateStad(dt, t){
         const kop = groep(KOP, {staal: maskerMat, stof: doomStofMat, donker: donkerMat, oog: oogMat}); kop.position.set(0.07, 1.84, 0); romp.add(kop);
         G.add(romp); KASTEEL_ANIM.doom = {romp, kop, s: SC, yaw: 0, knik: 0, a: new THREE.Vector3(), b: new THREE.Vector3()};
       }
+      // 23 nov (Brian: "zijn voeten gaan door iets geels, hij is nog 6x groter dan mij"). Twee dingen:
+      //  · Doom zat te ver naar achteren: zijn knieën en schenen staken door de zitting en het gouden paneel. Hij zit nu
+      //    verder naar voren (hx), met de knieën vóór de rand en de handen op de knoppen.
+      //  · De troon was gebouwd voor een reus (zitting op 1 m, rug 6 m hoog; jouw ogen zitten op 1,65 m). Alles wat in dit
+      //    blok is gebouwd — troon, voetenbank, Doom — krimpt daarom naar mensenmaat rond het midden van de zitting.
+      //    Doom is daarna staand ongeveer 2 m: net iets groter dan jij.
+      { const F = 0.56, px = tx - 0.35, py = TY, pz = kz;
+        for(const nm in bak) for(let i = _n0[nm]; i < bak[nm].length; i++){ const g = bak[nm][i]; g.translate(-px, -py, -pz); g.scale(F, F, F); g.translate(px, py, pz); }
+        const D = KASTEEL_ANIM.doom, P = D.romp.position; P.set(px + (P.x - px) * F, py + (P.y - py) * F, pz + (P.z - pz) * F); D.s *= F; D.romp.scale.setScalar(D.s); }
     }
     // kandelaars naast de treden en twee kettingen met lampen aan het plafond boven de troon
     for(const sz of [-1, 1]){ cil(bak.koper, 0.18, 0.12, 1.6, tx + 2.0, vloerY + 0.4, kz + sz * 3.0, 8, 1); for(let k = 0; k < 3; k++){ const a = k / 3 * Math.PI * 2; cil(bak.koper, 0.04, 0.04, 0.35, tx + 2.0 + Math.cos(a) * 0.25, vloerY + 2.0, kz + sz * 3.0 + Math.sin(a) * 0.25, 5, 1); vuur(tx + 2.0 + Math.cos(a) * 0.25, vloerY + 2.36, kz + sz * 3.0 + Math.sin(a) * 0.25, 0.3); } LICHTEN.push([tx + 2.0, vloerY + 2.4, kz + sz * 3.0, 1.0, 0.75, 0.45, 3.2, 0.8]); }
-    bots(tx - 1.3, tx + 0.4, kz - 1, kz + 1, vloerY + 0.8, vloerY + 2.0);
+    bots(tx - 0.95, tx + 0.65, kz - 0.85, kz + 0.85, vloerY + 0.8, vloerY + 2.5);   // 23 nov: botsdoos op maat van de kleinere troon (je loopt niet door Doom heen)
     { const d = doek(4.5, 9); d.rotateY(Math.PI / 2); d.translate(kx - 11 + DK + 0.05, T + 8.5, kz); bak.banier.push(d); }   // groot Doom-doek achter de troon
     for(const sz of [-1, 1]){ const d = doek(2.2, 6); d.rotateY(Math.PI / 2); d.translate(kx - 11 + DK + 0.05, T + 7.5, kz + sz * 6); bak.banier.push(d); }
     for(const sz of [-1, 1]) { cil(bak.donker, 0.5, 0.4, 0.5, tx + 1.4, vloerY + 0.4, kz + sz * 2.0, 8, 1); vuur(tx + 1.4, vloerY + 0.85, kz + sz * 2.0, 1.3); vuur(tx + 1.52, vloerY + 0.85, kz + sz * 2.0 - 0.14, 0.9); vuur(tx + 1.3, vloerY + 0.85, kz + sz * 2.0 + 0.13, 0.8); LICHTEN.push([tx + 1.4, vloerY + 1.3, kz + sz * 2.0, 1.0, 0.6, 0.3, 5.0, 1.4]); }   // vuurkorven naast de troon
@@ -4273,9 +4283,7 @@ function updateStad(dt, t){
       { const knop = new THREE.SphereGeometry(0.16, 8, 6); knop.translate(kx + dx, wy, wz - sz * 0.06); bak.goud.push(knop); const rand = new THREE.TorusGeometry(0.6, 0.045, 5, 20); rand.scale(1, 1.2, 1); rand.translate(kx + dx, wy, wz - sz * 0.05); bak.goud.push(rand); }
       for(const hk of [-0.7, 0.7]){ const kling = new THREE.BoxGeometry(0.09, 2.3, 0.03); kling.rotateZ(hk); kling.translate(kx + dx, wy, wz + sz * 0.02); bak.staal.push(kling); const gev = new THREE.BoxGeometry(0.42, 0.08, 0.06); gev.translate(0, -0.9, 0); gev.rotateZ(hk); gev.translate(kx + dx, wy, wz + sz * 0.02); bak.goud.push(gev); }
     }
-    // de troon rijker: gouden randen langs de rugleuning, stalen pieken ernaast, gouden knoppen op de armleuningen
-    for(const sz of [-1, 1]){ doos(bak.goud, 0.34, 4.2, 0.1, tx - 1.1, vloerY + 0.8, kz + sz * 0.92, 0, 1); doos(bak.staal, 0.26, 5.0, 0.3, tx - 1.1, vloerY + 0.8, kz + sz * 1.25, 0, 1); { const pk = new THREE.ConeGeometry(0.2, 0.9, 4); pk.rotateY(Math.PI / 4); pk.translate(tx - 1.1, vloerY + 6.25, kz + sz * 1.25); bak.staal.push(pk); } { const kn = new THREE.SphereGeometry(0.16, 8, 6); kn.translate(tx + 0.25, vloerY + 1.9, kz + sz * 0.9); bak.goud.push(kn); } }
-    doos(bak.goud, 0.34, 0.1, 1.9, tx - 1.1, vloerY + 4.95, kz, 0, 1);
+    // (23 nov: de oude versiering van de reuzentroon — gouden randen, stalen pieken, knoppen — is weg; de nieuwe troon heeft die zelf)
     // lange houten banken langs de loper (alleen aan de kant van de haard: aan de andere kant begint de wenteltrap)
     for(const sz of [1]) for(const bx of [kx + 2.2, kx + 5.6]){ doos(bak.stam, 2.6, 0.12, 0.55, bx, vloerY + 0.5, kz + sz * 3.4, 0, 1); for(const o of [-1.1, 1.1]) doos(bak.stam, 0.12, 0.5, 0.5, bx + o, vloerY, kz + sz * 3.4, 0, 1); bots(bx - 1.3, bx + 1.3, kz + sz * 3.4 - 0.3, kz + sz * 3.4 + 0.3, T - 1, vloerY + 0.62); }
     // ── de wenteltrap: in de hoek (-x, -z), rond een zuil, door een gat in het plafond de toren in ──
