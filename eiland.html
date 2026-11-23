@@ -412,24 +412,49 @@ function updateKasteel(dt, t){
     }
     S.pts.geometry.attributes.position.needsUpdate = true;
   }
-  if(A.doom){                                                // 👑 Doom: ademt, kijkt je na, en STAAT OP als je dichtbij komt
-    const D = A.doom; if(!D.basis) D.basis = D.romp.position.clone();
+  if(A.doom){                                                // 👑 Doom: ademt, kijkt je na, staat op als je dichtbij komt en loopt een stukje naar je toe
+    const D = A.doom; if(!D.basis){ D.basis = D.romp.position.clone(); D.voet = D.basis.y - 1.2 * D.s; }
     camera.getWorldPosition(D.a); D.kop.getWorldPosition(D.b);
-    const dx = D.a.x - D.b.x, dy = D.a.y - D.b.y, dz = D.a.z - D.b.z, afst = Math.hypot(dx, dz);
+    const dx = D.a.x - D.b.x, dy = D.a.y - D.b.y, dz = D.a.z - D.b.z, afst = Math.hypot(dx, dz), L = 1.13;
     // opstaan binnen 8 m, weer gaan zitten als je verder dan 12 m weg bent (twee grenzen, anders blijft hij wippen)
     if(!D.staat && afst < 8 && Math.abs(dy) < 5) D.staat = true; else if(D.staat && (afst > 12 || Math.abs(dy) > 8)) D.staat = false;
-    D.p = Math.max(0, Math.min(1, D.p + (D.staat ? 1 : -1) * dt * 0.65));
-    const e = D.p * D.p * (3 - 2 * D.p), th = -Math.PI / 2 * e, L = 1.13;        // e = hoe ver hij overeind is (0 = zit, 1 = staat)
-    // de voeten blijven staan: de heup gaat in een boog naar voren en omhoog, de dijen draaien omlaag, de schenen blijven recht
-    D.romp.position.set(D.basis.x + L * (1 - Math.cos(th)) * D.s, D.basis.y - L * Math.sin(th) * D.s, D.basis.z);
-    for(const b of D.benen){ b.dij.rotation.z = th; b.scheen.rotation.z = -th; }
+    // ── lopen (Brian 23 nov: "als hij opstaat gaat hij een beetje naar je toe, maar hij houdt wel wat afstand") ──
+    // Thuis = de plek waar hij staat als hij net is opgestaan. Hij loopt op de lijn van thuis naar jou, stopt op 3,6 m
+    // van je af en gaat nooit verder dan 5,5 m van zijn troon. Kom je dichterbij, dan wijkt hij terug tot aan de troon.
+    // Ga je weg, dan loopt hij eerst terug, draait zich om en gaat pas dan weer zitten.
+    D.c.copy(D.a); A.groep.worldToLocal(D.c);
+    const thuisX = D.basis.x + L * D.s, thuisZ = D.basis.z, naarX = D.c.x - thuisX, naarZ = D.c.z - thuisZ, naar = Math.hypot(naarX, naarZ) || 1;
+    const ver = D.staat && D.p > 0.995 ? Math.max(0, Math.min(5.5, naar - 3.6)) : 0;
+    const doelX = naarX / naar * ver, doelZ = naarZ / naar * ver, stapX = doelX - D.loop.x, stapZ = doelZ - D.loop.z, stap = Math.hypot(stapX, stapZ);
+    let bewoog = 0; if(stap > 0.02){ bewoog = Math.min(stap, 1.25 * dt); D.loop.x += stapX / stap * bewoog; D.loop.z += stapZ / stap * bewoog; D.fase += bewoog * 4.6; }
+    const weg = Math.hypot(D.loop.x, D.loop.z), loopt = bewoog > 0.0005;
+    D.w += ((loopt ? 1 : 0) - D.w) * Math.min(1, dt * 7);                                   // loop-beweging zacht in en uit
+    // het lijf draait naar jou toe zodra hij van zijn plek is of rechtop staat; vóór het zitten draait hij terug
+    const kijk = Math.atan2(-(D.c.z - (thuisZ + D.loop.z)), D.c.x - (thuisX + D.loop.x));
+    const doelLijf = D.staat && D.p > 0.9 ? Math.max(-2.4, Math.min(2.4, kijk)) : 0;
+    D.lijf += (doelLijf - D.lijf) * Math.min(1, dt * 3.2);
+    // zitten gaat pas als hij terug bij de troon is en weer recht staat
+    const magZitten = weg < 0.06 && Math.abs(D.lijf) < 0.06;
+    D.p = Math.max(0, Math.min(1, D.p + (D.staat ? 1 : (magZitten ? -1 : 0)) * dt * 0.65));
+    const e = D.p * D.p * (3 - 2 * D.p), th = -Math.PI / 2 * e;                             // e = hoe ver hij overeind is (0 = zit, 1 = staat)
+    // waar staan zijn voeten op: de voetenbank bij de troon, anders de treden van de verhoging of de vloer
+    const px = thuisX + D.loop.x, pz = thuisZ + D.loop.z, ax = px - D.dais.tx, az = Math.abs(pz - D.dais.kz);
+    const vloer = weg < 0.3 ? D.basis.y - 1.2 * D.s : (ax > -1.5 && ax < 1.5 && az < 2.5 ? D.dais.y + 0.8 : (ax > -1.8 && ax < 2.6 && az < 3.5 ? D.dais.y + 0.4 : D.dais.y));
+    D.voet += (vloer - D.voet) * Math.min(1, dt * 7);
+    const zwaai = Math.sin(D.fase) * D.w, wip = Math.abs(Math.sin(D.fase)) * 0.035 * D.w * D.s;
+    // de voeten blijven staan bij het opstaan: de heup gaat in een boog naar voren en omhoog
+    D.romp.position.set(D.basis.x + L * (1 - Math.cos(th)) * D.s + D.loop.x, D.voet + 1.2 * D.s - L * Math.sin(th) * D.s + wip, D.basis.z + D.loop.z);
+    D.romp.rotation.y = D.lijf;
+    for(let i = 0; i < 2; i++){ const b = D.benen[i], zw = (i ? -1 : 1) * zwaai; b.dij.rotation.z = th + zw * 0.5; b.scheen.rotation.z = -th - Math.max(0, -zw) * 0.75 - Math.abs(zw) * 0.1; }
     D.rok.rotation.z = th; D.slip.rotation.z = -th;
-    D.torso.rotation.set(Math.sin(t * 0.43) * 0.012, 0, -Math.sin(e * Math.PI) * 0.3);   // bij het opstaan buigt hij even voorover
+    D.torso.rotation.set(Math.sin(t * 0.43) * 0.012, 0, -Math.sin(e * Math.PI) * 0.3 - D.w * 0.05);   // bij het opstaan buigt hij even voorover
     D.torso.scale.y = 1 + 0.011 * Math.sin(t * 1.2);
-    for(const m of D.armen){ m.arm.quaternion.copy(D.id).slerp(m.qU, e); m.onder.quaternion.copy(D.id).slerp(m.qF, e); }
+    for(let i = 0; i < 2; i++){ const m = D.armen[i]; m.arm.quaternion.copy(D.id).slerp(m.qU, e); if(D.w > 0.01) m.arm.quaternion.multiply(D.q.setFromAxisAngle(D.as, (i ? 1 : -1) * zwaai * 0.32)); m.onder.quaternion.copy(D.id).slerp(m.qF, e); }
     if(A.oogMat){ const gl = 0.72 + 0.28 * Math.sin(t * 2.3) * Math.sin(t * 0.71); A.oogMat.color.setRGB(0.78 * gl, gl, 0.48 * gl); }   // de ogen gloeien op en neer
+    // het hoofd kijkt je na (bovenop de draai van het lijf)
     const dichtbij = afst < 40 && Math.abs(dy) < 14;
-    const doelYaw = dichtbij ? Math.max(-1.15, Math.min(1.15, Math.atan2(-dz, dx))) : Math.sin(t * 0.31) * 0.22;
+    let rel = Math.atan2(-dz, dx) - D.lijf; rel = Math.atan2(Math.sin(rel), Math.cos(rel));
+    const doelYaw = dichtbij ? Math.max(-1.15, Math.min(1.15, rel)) : Math.sin(t * 0.31) * 0.22;
     const doelKnik = dichtbij ? Math.max(-0.3, Math.min(0.3, Math.atan2(dy, Math.max(1, afst)))) : Math.sin(t * 0.47) * 0.03;
     const f = Math.min(1, dt * 2.4); D.yaw += (doelYaw - D.yaw) * f; D.knik += (doelKnik - D.knik) * f;
     D.kop.rotation.set(0, D.yaw, D.knik, 'YZX');
@@ -4216,7 +4241,8 @@ function updateStad(dt, t){
           const qF = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0.8, -0.1, k * 0.06).normalize(), new THREE.Vector3(0.32, -0.94, k * 0.04).normalize().applyQuaternion(qU.clone().invert()));
           armen.push({arm, onder, qU, qF});
         }
-        G.add(romp); KASTEEL_ANIM.doom = {romp, torso, kop, rok, slip, benen, armen, s: SC, p: 0, staat: false, yaw: 0, knik: 0, a: new THREE.Vector3(), b: new THREE.Vector3(), id: new THREE.Quaternion()};
+        G.add(romp); KASTEEL_ANIM.doom = {romp, torso, kop, rok, slip, benen, armen, s: SC, p: 0, staat: false, yaw: 0, knik: 0, a: new THREE.Vector3(), b: new THREE.Vector3(), id: new THREE.Quaternion(),
+          loop: {x: 0, z: 0}, lijf: 0, fase: 0, w: 0, q: new THREE.Quaternion(), as: new THREE.Vector3(0, 0, 1), c: new THREE.Vector3(), dais: {tx, kz, y: vloerY}};   // voor het lopen (zie updateKasteel)
       }
       // 23 nov (Brian: "zijn voeten gaan door iets geels, hij is nog 6x groter dan mij"). Twee dingen:
       //  · Doom zat te ver naar achteren: zijn knieën en schenen staken door de zitting en het gouden paneel. Hij zit nu
