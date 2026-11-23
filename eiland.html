@@ -445,8 +445,7 @@ function updateKasteel(dt, t){
     // de voeten blijven staan bij het opstaan: de heup gaat in een boog naar voren en omhoog
     D.romp.position.set(D.basis.x + L * (1 - Math.cos(th)) * D.s + D.loop.x, D.voet + 1.2 * D.s - L * Math.sin(th) * D.s + wip, D.basis.z + D.loop.z);
     D.romp.rotation.y = D.lijf;
-    for(let i = 0; i < 2; i++){ const b = D.benen[i], zw = (i ? -1 : 1) * zwaai; b.dij.rotation.z = th + zw * 0.5; b.scheen.rotation.z = -th - Math.max(0, -zw) * 0.75 - Math.abs(zw) * 0.1; }
-    D.rok.rotation.z = th; D.slip.rotation.z = -th;
+    for(let i = 0; i < 2; i++){ const b = D.benen[i], zw = (i ? -1 : 1) * zwaai; b.dij.rotation.z = th + zw * 0.5; b.scheen.rotation.z = -th - Math.max(0, -zw) * 0.75 - Math.abs(zw) * 0.1; b.slip.rotation.z = -b.dij.rotation.z; }   // de slip blijft recht hangen
     D.torso.rotation.set(Math.sin(t * 0.43) * 0.012, 0, -Math.sin(e * Math.PI) * 0.3 - D.w * 0.05);   // bij het opstaan buigt hij even voorover
     D.torso.scale.y = 1 + 0.011 * Math.sin(t * 1.2);
     for(let i = 0; i < 2; i++){ const m = D.armen[i]; m.arm.quaternion.copy(D.id).slerp(m.qU, e); if(D.w > 0.01) m.arm.quaternion.multiply(D.q.setFromAxisAngle(D.as, (i ? 1 : -1) * zwaai * 0.32)); m.onder.quaternion.copy(D.id).slerp(m.qF, e); }
@@ -4174,21 +4173,22 @@ function updateStad(dt, t){
       { const SC = 0.8, hx = tx - 0.3, hy = TY + 1.17, ST = bak.harnas, GR = bak.doomStof;
         const naam = new Map([[ST, 'staal'], [GR, 'stof'], [bak.goud, 'goud'], [bak.donker, 'donker']]);
         const emmer = (px = 0, py = 0, pz = 0) => ({staal: [], stof: [], goud: [], donker: [], pivot: [px, py, pz]});
-        const E = {torso: emmer(), kop: emmer(), rok: emmer(), slip: emmer(1.16, 0.22, 0)};
-        for(const k of [-1, 1]){ E['dij' + k] = emmer(); E['scheen' + k] = emmer(1.13, 0.02, k * 0.27); E['arm' + k] = emmer(0, 1.15, k * 0.66); E['onder' + k] = emmer(0.04, 0.48, k * 1.2); }
+        const E = {torso: emmer(), kop: emmer()};
+        for(const k of [-1, 1]){ E['dij' + k] = emmer(); E['scheen' + k] = emmer(1.13, 0.02, k * 0.27); E['slip' + k] = emmer(1.16, 0.22, 0); E['arm' + k] = emmer(0, 1.15, k * 0.66); E['onder' + k] = emmer(0.04, 0.48, k * 1.2); }
         let DOEL = E.torso;
         const voeg = (g, lijst) => { const gg = g.index ? g.toNonIndexed() : g; gg.translate(-DOEL.pivot[0], -DOEL.pivot[1], -DOEL.pivot[2]); DOEL[naam.get(lijst)].push(gg); };
-        const lid = (p0, p1, r0, r1, lijst = ST, seg = 10) => { const d = new THREE.Vector3(p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]), L = d.length(); const g = new THREE.CylinderGeometry(r1, r0, L, seg); g.applyMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()))); g.translate((p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2, (p0[2] + p1[2]) / 2); voeg(g, lijst); };
-        const bol = (px, py, pz, rr, a = 1, b = 1, c = 1, lijst = ST) => { const g = new THREE.SphereGeometry(rr, 12, 9); g.scale(a, b, c); g.translate(px, py, pz); voeg(g, lijst); };
+        const lid = (p0, p1, r0, r1, lijst = ST, seg = 18) => { const d = new THREE.Vector3(p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]), L = d.length(); const g = new THREE.CylinderGeometry(r1, r0, L, seg); g.applyMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()))); g.translate((p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2, (p0[2] + p1[2]) / 2); voeg(g, lijst); };
+        const bol = (px, py, pz, rr, a = 1, b = 1, c = 1, lijst = ST) => { const g = new THREE.SphereGeometry(rr, 18, 14); g.scale(a, b, c); g.translate(px, py, pz); voeg(g, lijst); };
         const blok = (w, h, d, px, py, pz, lijst = ST, rz = 0) => { const g = new THREE.BoxGeometry(w, h, d); if(rz) g.rotateZ(rz); g.translate(px, py, pz); voeg(g, lijst); };
+        const platen = (p0, p1, rr, n) => { for(let q = 0; q < n; q++){ const a = q / n, b = (q + 0.8) / n, m = (t) => [p0[0] + (p1[0] - p0[0]) * t, p0[1] + (p1[1] - p0[1]) * t, p0[2] + (p1[2] - p0[2]) * t]; lid(m(a), m(b), rr * 1.17, rr * 1.05); } };   // overlappende platen langs een arm of been
         const ring = (rr, px, py, pz, as = 'x') => { const g = new THREE.TorusGeometry(rr, 0.022, 5, 14); if(as === 'x') g.rotateY(Math.PI / 2); else g.rotateX(Math.PI / 2); g.translate(px, py, pz); voeg(g, ST); };
-        const lap = (rijen, punt) => { const NU = 18, pos = [], uvs = [], idx = []; for(let j = 0; j <= rijen; j++) for(let i = 0; i <= NU; i++){ const q = punt((i / NU - 0.5) * 1.36, j / rijen); pos.push(q[0], q[1], q[2]); uvs.push(i / NU * 2, j / rijen * 1.6); } for(let j = 0; j < rijen; j++) for(let i = 0; i < NU; i++){ const p0 = j * (NU + 1) + i, p1 = p0 + NU + 1; idx.push(p0, p1, p0 + 1, p0 + 1, p1, p1 + 1); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2)); g.setIndex(idx); g.computeVertexNormals(); voeg(g, GR); };
+        const lap = (rijen, punt, z0 = -0.68, z1 = 0.68) => { const NU = 12, pos = [], uvs = [], idx = []; for(let j = 0; j <= rijen; j++) for(let i = 0; i <= NU; i++){ const q = punt(z0 + (z1 - z0) * i / NU, j / rijen); pos.push(q[0], q[1], q[2]); uvs.push(i / NU * 2, j / rijen * 1.6); } for(let j = 0; j < rijen; j++) for(let i = 0; i < NU; i++){ const p0 = j * (NU + 1) + i, p1 = p0 + NU + 1; idx.push(p0, p1, p0 + 1, p0 + 1, p1, p1 + 1); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2)); g.setIndex(idx); g.computeVertexNormals(); voeg(g, GR); };
         // ── benen: dij (met ringen), dan onder de knie: kniestuk met punt, scheenplaat, laars ──
         for(const k of [-1, 1]){
           DOEL = E['dij' + k]; lid([0.02, 0, k * 0.24], [1.1, 0.03, k * 0.27], 0.21, 0.18); ring(0.215, 0.45, 0.01, k * 0.255); ring(0.2, 0.8, 0.02, k * 0.265); bol(0.02, 0, k * 0.24, 0.22);
           DOEL = E['scheen' + k]; bol(1.13, 0.04, k * 0.27, 0.21, 1.05, 1, 1); blok(0.1, 0.3, 0.3, 1.33, 0.05, k * 0.27);
           { const pt = new THREE.ConeGeometry(0.07, 0.2, 5); pt.rotateZ(-Math.PI / 2); pt.translate(1.42, 0.05, k * 0.27); voeg(pt, ST); }
-          lid([1.13, 0, k * 0.27], [1.2, -1.0, k * 0.28], 0.18, 0.15); blok(0.06, 0.6, 0.22, 1.36, -0.5, k * 0.275, ST, -0.07); ring(0.17, 1.17, -0.45, k * 0.275, 'y');
+          lid([1.13, 0, k * 0.27], [1.2, -1.0, k * 0.28], 0.18, 0.15); platen([1.14, -0.12, k * 0.27], [1.19, -0.86, k * 0.28], 0.165, 3); blok(0.06, 0.6, 0.22, 1.36, -0.5, k * 0.275, ST, -0.07); ring(0.17, 1.17, -0.45, k * 0.275, 'y');
           { const kraag = new THREE.CylinderGeometry(0.2, 0.17, 0.14, 10); kraag.translate(1.2, -0.92, k * 0.28); voeg(kraag, ST); }
           blok(0.56, 0.2, 0.3, 1.38, -1.1, k * 0.28); bol(1.62, -1.1, k * 0.28, 0.15, 1.2, 0.66, 1);
         }
@@ -4199,7 +4199,6 @@ function updateStad(dt, t){
           for(let i = 0; i < P.count; i++){ const x = P.getX(i), y = P.getY(i), z = P.getZ(i), a = Math.atan2(z, x), kr = 1 + 0.022 * Math.sin(a * 11 + y * 9) + 0.014 * Math.sin(y * 31 + a * 3); P.setXYZ(i, x * kr * 0.8 + (x > 0 ? 0.03 * Math.sin(Math.min(1, Math.max(0, (y - 0.5) / 0.6)) * Math.PI) : 0), y, z * kr * 1.12); }
           g.computeVertexNormals(); g.translate(-0.02, 0, 0); voeg(g, GR); }
         { const riem = new THREE.TorusGeometry(0.47, 0.07, 6, 22); riem.rotateX(Math.PI / 2); riem.scale(0.84, 1, 1.13); riem.translate(-0.02, 0.2, 0); voeg(riem, bak.donker); bol(0.4, 0.2, 0, 0.13, 0.5, 1, 1, bak.goud); blok(0.2, 0.34, 0.14, 0.2, 0.05, 0.5, bak.donker); blok(0.1, 0.24, 0.1, 0.16, 0.28, 0.52, ST); }
-        { const achter = new THREE.CylinderGeometry(0.44, 0.52, 1.05, 14, 3, true, Math.PI, Math.PI), P = achter.attributes.position; for(let i = 0; i < P.count; i++){ const a = Math.atan2(P.getZ(i), P.getX(i)), f = 1 + 0.04 * Math.sin(a * 9); P.setXYZ(i, P.getX(i) * f * 0.8 - 0.02, P.getY(i), P.getZ(i) * f * 1.12); } achter.computeVertexNormals(); achter.translate(0, -0.42, 0); voeg(achter, GR); }   // de achterkant van de tuniek (zie je pas als hij staat)
         for(const k of [-1, 1]){ bol(0, 1.22, k * 0.64, 0.29, 1, 0.85, 1.05); bol(0, 1.2, k * 0.64, 0.33, 0.9, 0.5, 1.0); for(let v = 0; v < 5; v++){ const a = v / 4 * Math.PI - Math.PI / 2; bol(Math.cos(a) * 0.27, 1.26, k * 0.64 + Math.sin(a) * 0.3, 0.028); } bol(0.36, 1.12, k * 0.26, 0.1, 0.5, 1, 1, bak.goud); }
         lid([0.4, 1.12, -0.26], [0.4, 1.12, 0.26], 0.022, 0.022, bak.goud, 6);
         lid([0, 1.3, 0], [0.02, 1.55, 0], 0.17, 0.15);
@@ -4211,11 +4210,21 @@ function updateStad(dt, t){
           const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2)); g.setIndex(idx); g.computeVertexNormals(); voeg(g, GR); }   // de mantel (iets langer: staand valt hij tot zijn knieholtes)
         // ── de tuniek over de benen: de rok ligt op de dijen en draait met ze mee, de slip blijft recht naar beneden hangen ──
         const top = (z, sA) => 0.245 - 0.075 * Math.exp(-Math.pow(z / 0.1, 2)) - Math.max(0, Math.abs(z) - 0.44) * 1.55 + 0.012 * Math.sin(z * 38 + sA * 5);
-        DOEL = E.rok; lap(10, (z, v) => [0.12 + v * 1.04, top(z, v) + 0.02 * Math.sin(v * 9 + z * 6), z]);
-        DOEL = E.slip; lap(8, (z, v) => [1.16 + 0.07 * Math.sin(v * 1.65) + 0.035 * Math.sin(z * 26) * v, top(z, 1) + 0.02 * Math.sin(9 + z * 6) * (1 - v) - v * 0.72, z]); blok(0.03, 0.05, 0.62, 1.22, -0.5, 0, bak.goud);
+        // 23 nov (Brian: "als hij loopt gaan zijn benen dwars door zijn kleren"): de tuniek was één lap die alleen bij het
+        // opstaan meedraaide; bij elke stap zwaaide een dij er dwars doorheen. Nu heeft ELK BEEN zijn eigen helft: een
+        // voorkant en een achterkant die aan de dij vastzitten en dus met elke stap meegaan (met een split in het midden,
+        // zoals een echte rijtuniek), en een slip die aan de knie hangt en altijd recht naar beneden valt.
+        for(const k of [-1, 1]){
+          DOEL = E['dij' + k];
+          lap(10, (z, v) => [0.05 + v * 1.11, top(z, v) + 0.02 * Math.sin(v * 9 + z * 6), z], 0, k * 0.68);        // voorkant (zittend: bovenop de dij)
+          lap(10, (z, v) => [0.05 + v * 1.11, -top(z, v) - 0.03, z], 0, k * 0.68);                                 // achterkant (zittend: onder de dij, in het kussen)
+          DOEL = E['slip' + k];
+          lap(8, (z, v) => [1.16 + 0.07 * Math.sin(v * 1.65) + 0.035 * Math.sin(z * 26) * v, top(z, 1) + 0.02 * Math.sin(9 + z * 6) * (1 - v) - v * 0.72, z], 0, k * 0.68);
+          blok(0.03, 0.05, 0.3, 1.22, -0.5, k * 0.33, bak.goud);
+        }
         // ── armen: bovenarm aan de schouder, onderarm met handschoen en hand aan de elleboog ──
         for(const k of [-1, 1]){
-          DOEL = E['arm' + k]; lid([0, 1.15, k * 0.66], [0.04, 0.5, k * 1.2], 0.19, 0.17); ring(0.2, 0.02, 0.85, k * 0.92); bol(0.04, 0.48, k * 1.2, 0.19);
+          DOEL = E['arm' + k]; lid([0, 1.15, k * 0.66], [0.04, 0.5, k * 1.2], 0.19, 0.17); platen([0.01, 1.02, k * 0.77], [0.035, 0.6, k * 1.12], 0.18, 3); ring(0.2, 0.02, 0.85, k * 0.92); bol(0.04, 0.48, k * 1.2, 0.19);
           DOEL = E['onder' + k]; lid([0.04, 0.48, k * 1.2], [0.82, 0.36, k * 1.26], 0.19, 0.15); lid([0.1, 0.47, k * 1.2], [0.4, 0.43, k * 1.24], 0.24, 0.2); ring(0.185, 0.5, 0.41, k * 1.235); ring(0.17, 0.7, 0.38, k * 1.25);
           blok(0.3, 0.11, 0.37, 0.95, 0.44, k * 1.26); blok(0.16, 0.08, 0.08, 0.98, 0.3, k * 1.1);
           for(let v = 0; v < 4; v++){ const vz = k * 1.26 + (v - 1.5) * 0.088; bol(1.09, 0.47, vz, 0.045); blok(0.17, 0.075, 0.075, 1.17, 0.44, vz, ST, -0.25); blok(0.075, 0.17, 0.075, 1.25, 0.34, vz, ST, 0.2); }
@@ -4227,21 +4236,24 @@ function updateStad(dt, t){
         doos(bak.masker, 0.95, 0.14, 1.1, tx + 0.88, TY, kz, 0, 1.5); doos(bak.roodDonker, 0.85, 0.07, 1.0, tx + 0.88, TY + 0.14, kz, 0, 1);
         for(const fx of [-0.42, 0.42]) for(const fz of [-0.5, 0.5]){ const kn = new THREE.SphereGeometry(0.07, 8, 6); kn.translate(tx + 0.88 + fx, TY + 0.07, kz + fz); bak.goud.push(kn); }
         // ── alles in elkaar zetten ──
+        const zaalSpiegel = (() => { const c = canvas(128, 64), g = c.getContext('2d'); const q = g.createLinearGradient(0, 0, 0, 64); q.addColorStop(0, '#0e0b09'); q.addColorStop(0.45, '#4a3a2a'); q.addColorStop(0.62, '#8a6238'); q.addColorStop(1, '#1a130d'); g.fillStyle = q; g.fillRect(0, 0, 128, 64); for(const x of [14, 50, 82, 114]){ const f = g.createRadialGradient(x, 38, 1, x, 38, 13); f.addColorStop(0, 'rgba(255,214,150,1)'); f.addColorStop(0.4, 'rgba(255,150,60,0.6)'); f.addColorStop(1, 'rgba(255,120,40,0)'); g.fillStyle = f; g.fillRect(x - 14, 22, 28, 30); } const t = new THREE.CanvasTexture(c); t.mapping = THREE.EquirectangularReflectionMapping; return t; })();   // de zaal met vier vuren, als spiegelbeeld voor het staal
+        const harnasBinnen = harnasMat.clone(); harnasBinnen.envMap = zaalSpiegel; harnasBinnen.envMapIntensity = 1.0; harnasBinnen.metalness = 0.85; harnasBinnen.roughness = 0.36; harnasBinnen.emissive.setHex(0x16171a);
+        const kopMat = maskerMat.clone(); kopMat.envMap = zaalSpiegel; kopMat.envMapIntensity = 0.75; kopMat.metalness = 0.7; kopMat.emissive = new THREE.Color(0x2e3138);   // het masker blijft staalgrijs en leesbaar
         const MAT = {staal: harnasMat, stof: doomStofMat, goud: goudMat, donker: donkerMat, oog: oogMat};
-        const groep = (e, ouder, staal = harnasMat) => { const gr = new THREE.Group(); for(const nm of ['staal', 'stof', 'goud', 'donker', 'oog']){ if(!e[nm] || !e[nm].length) continue; const m = new THREE.Mesh(voegSamen(e[nm]), nm === 'staal' ? staal : MAT[nm]); m.castShadow = nm !== 'oog'; m.receiveShadow = true; gr.add(m); } const po = ouder && ouder.userData.pivot || [0, 0, 0]; gr.userData.pivot = e.pivot; gr.position.set(e.pivot[0] - po[0], e.pivot[1] - po[1], e.pivot[2] - po[2]); if(ouder) ouder.add(gr); return gr; };
+        const groep = (e, ouder, staal = harnasBinnen) => { const gr = new THREE.Group(); for(const nm of ['staal', 'stof', 'goud', 'donker', 'oog']){ if(!e[nm] || !e[nm].length) continue; const m = new THREE.Mesh(voegSamen(e[nm]), nm === 'staal' ? staal : MAT[nm]); m.castShadow = nm !== 'oog'; m.receiveShadow = true; gr.add(m); } const po = ouder && ouder.userData.pivot || [0, 0, 0]; gr.userData.pivot = e.pivot; gr.position.set(e.pivot[0] - po[0], e.pivot[1] - po[1], e.pivot[2] - po[2]); if(ouder) ouder.add(gr); return gr; };
         const romp = new THREE.Group(); romp.position.set(hx, hy, kz); romp.scale.setScalar(SC); romp.userData.pivot = [0, 0, 0];
-        const torso = groep(E.torso, romp), rok = groep(E.rok, romp), slip = groep(E.slip, rok);
-        E.kop.pivot = [0.07, 1.84, 0]; const kop = groep(E.kop, torso, maskerMat);
+        const torso = groep(E.torso, romp);
+        E.kop.pivot = [0.07, 1.84, 0]; const kop = groep(E.kop, torso, kopMat);
         const benen = [], armen = [];
         for(const k of [-1, 1]){
-          const dij = groep(E['dij' + k], romp), scheen = groep(E['scheen' + k], dij); benen.push({dij, scheen});
+          const dij = groep(E['dij' + k], romp), scheen = groep(E['scheen' + k], dij), slip = groep(E['slip' + k], dij); benen.push({dij, scheen, slip});
           const arm = groep(E['arm' + k], torso), onder = groep(E['onder' + k], arm);
           // staand hangen de armen langs het lijf: de draai van zit-stand naar hang-stand, voor bovenarm en onderarm apart
           const qU = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0.04, -0.67, k * 0.54).normalize(), new THREE.Vector3(0.03, -1, k * 0.2).normalize());
           const qF = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0.8, -0.1, k * 0.06).normalize(), new THREE.Vector3(0.32, -0.94, k * 0.04).normalize().applyQuaternion(qU.clone().invert()));
           armen.push({arm, onder, qU, qF});
         }
-        G.add(romp); KASTEEL_ANIM.doom = {romp, torso, kop, rok, slip, benen, armen, s: SC, p: 0, staat: false, yaw: 0, knik: 0, a: new THREE.Vector3(), b: new THREE.Vector3(), id: new THREE.Quaternion(),
+        G.add(romp); KASTEEL_ANIM.doom = {romp, torso, kop, benen, armen, s: SC, p: 0, staat: false, yaw: 0, knik: 0, a: new THREE.Vector3(), b: new THREE.Vector3(), id: new THREE.Quaternion(),
           loop: {x: 0, z: 0}, lijf: 0, fase: 0, w: 0, q: new THREE.Quaternion(), as: new THREE.Vector3(0, 0, 1), c: new THREE.Vector3(), dais: {tx, kz, y: vloerY}};   // voor het lopen (zie updateKasteel)
       }
       // 23 nov (Brian: "zijn voeten gaan door iets geels, hij is nog 6x groter dan mij"). Twee dingen:
