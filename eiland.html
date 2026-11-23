@@ -412,6 +412,7 @@ function updateKasteel(dt, t){
     }
     S.pts.geometry.attributes.position.needsUpdate = true;
   }
+  if(A.doekTijd) A.doekTijd.value = t;                       // 🚩 de Doom-doeken en vlaggen wapperen
   if(A.kraaien){
     for(const k of A.kraaien.lijst){
       const a = k.fase + t * k.snel, cx = A.kraaien.x + Math.cos(a) * k.straal, cz = A.kraaien.z + Math.sin(a) * k.straal * 0.8, cy = k.hoogte + Math.sin(t * 0.4 + k.fase) * 3;
@@ -3150,25 +3151,161 @@ function updateStad(dt, t){
     return c;
   })();
   const keiTex = tex(keiDoek), keiBump = tex(keiDoek);
-  // het Doom-doek: groen fluweel met gouden rand en het masker (grijs staal, donkere oogspleten, mondrooster)
-  const banierTex = (() => {
-    const c = canvas(256, 512), g = c.getContext('2d');
-    const gr = g.createLinearGradient(0, 0, 256, 0); gr.addColorStop(0, '#163f22'); gr.addColorStop(0.5, '#1f5a2c'); gr.addColorStop(1, '#143a1f'); g.fillStyle = gr; g.fillRect(0, 0, 256, 512);
-    for(let i = 0; i < 3000; i++){ g.fillStyle = `rgba(0,0,0,${r() * 0.12})`; g.fillRect(r() * 256, r() * 512, 2, 6); }   // stofdraad
-    g.strokeStyle = '#c9a24a'; g.lineWidth = 8; g.strokeRect(10, 10, 236, 492);
-    g.strokeStyle = '#8a6a20'; g.lineWidth = 2; g.strokeRect(18, 18, 220, 476);
-    // het masker
-    g.fillStyle = '#8d9096'; g.beginPath(); g.moveTo(128, 120); g.quadraticCurveTo(200, 130, 196, 230); g.quadraticCurveTo(196, 330, 128, 360); g.quadraticCurveTo(60, 330, 60, 230); g.quadraticCurveTo(56, 130, 128, 120); g.closePath(); g.fill();
-    g.strokeStyle = '#3a3c40'; g.lineWidth = 4; g.stroke();
-    g.fillStyle = '#5c5f66'; g.fillRect(64, 196, 128, 10);                                   // de naad over het voorhoofd
-    g.fillStyle = '#111'; for(const dx of [-32, 32]){ g.beginPath(); g.ellipse(128 + dx, 215, 20, 9, 0, 0, Math.PI * 2); g.fill(); }   // oogspleten
-    g.fillStyle = '#1a1a1c'; g.fillRect(100, 280, 56, 32); g.fillStyle = '#6a6d73'; for(let k = 0; k < 4; k++) g.fillRect(104 + k * 14, 282, 4, 28); for(let k = 0; k < 3; k++) g.fillRect(100, 286 + k * 9, 56, 3);   // mondrooster
-    g.fillStyle = '#c9a24a'; g.font = 'bold 30px Georgia'; g.textAlign = 'center'; g.fillText('DOOM', 128, 430);
-    // franje onderaan
-    g.fillStyle = '#c9a24a'; for(let x = 14; x < 246; x += 12) g.fillRect(x, 500, 6, 12);
-    return tex(c);
-  })();
-  banierTex.wrapS = banierTex.wrapT = THREE.ClampToEdgeWrapping;
+  // ── HET DOOM-DOEK v2 (Brian 23 nov 2026: "maak de Doom-posters 5000000000000x realistischer") ──
+  // Was: een plat groen vlak van 256×512 met een grijs ovaal. Nu een echt wandkleed:
+  //   · geweven fluweel met plooien, een damast-patroon en vuil onderaan
+  //   · geborduurde gouden randen met hoekstukken
+  //   · het masker van Doom als gesmeed staal: platen, naden, klinknagels, krassen, glans, oogspleten
+  //     waar je de ogen achter ziet gloeien, neusplaat, mondrooster — met de groene kap eromheen
+  //   · een zwaluwstaart onderaan (echt uitgeknipt: het plaatje is daar doorzichtig) met rafels
+  // Hetzelfde wordt een tweede keer getekend als DIEPTE (licht = hoog): het borduursel en het masker
+  // liggen daardoor echt op de stof in het licht. `m` = 'kleur' of 'hoogte'.
+  const DOEK_B = KLEIN ? 512 : 1024;
+  function tekenMasker(g, m, cx, cy, sc){
+    const K = (kleur, hoogte) => m === 'kleur' ? kleur : hoogte;
+    g.save(); g.translate(cx, cy); g.scale(sc, sc);
+    // de kap achter het masker
+    g.beginPath(); g.moveTo(0, -190); g.bezierCurveTo(150, -190, 172, -40, 150, 70); g.bezierCurveTo(132, 150, 60, 196, 0, 204); g.bezierCurveTo(-60, 196, -132, 150, -150, 70); g.bezierCurveTo(-172, -40, -150, -190, 0, -190); g.closePath();
+    if(m === 'kleur'){ const q = g.createRadialGradient(0, -20, 30, 0, 0, 210); q.addColorStop(0, '#0a2413'); q.addColorStop(1, '#134a25'); g.fillStyle = q; } else g.fillStyle = '#9a9a9a';
+    g.fill(); g.lineWidth = 7; g.strokeStyle = K('#b8892e', '#e8e8e8'); g.stroke(); g.lineWidth = 2; g.strokeStyle = K('#f0d27a', '#ffffff'); g.stroke();
+    // het masker: omtrek
+    const vorm = () => { g.beginPath(); g.moveTo(0, -150); g.bezierCurveTo(70, -152, 108, -120, 110, -50); g.bezierCurveTo(112, 20, 96, 92, 62, 132); g.bezierCurveTo(40, 156, 16, 166, 0, 168); g.bezierCurveTo(-16, 166, -40, 156, -62, 132); g.bezierCurveTo(-96, 92, -112, 20, -110, -50); g.bezierCurveTo(-108, -120, -70, -152, 0, -150); g.closePath(); };
+    vorm();
+    if(m === 'kleur'){ const q = g.createLinearGradient(-110, 0, 110, 0); q.addColorStop(0, '#4b4f56'); q.addColorStop(0.3, '#b9bec6'); q.addColorStop(0.46, '#e2e6ec'); q.addColorStop(0.62, '#a4a9b1'); q.addColorStop(1, '#3f4349'); g.fillStyle = q; } else g.fillStyle = '#d8d8d8';
+    g.fill();
+    g.save(); vorm(); g.clip();
+    if(m === 'kleur'){
+      const d = g.createLinearGradient(0, -150, 0, 170); d.addColorStop(0, 'rgba(255,255,255,0.10)'); d.addColorStop(0.45, 'rgba(0,0,0,0)'); d.addColorStop(1, 'rgba(0,0,0,0.42)'); g.fillStyle = d; g.fillRect(-120, -160, 240, 340);   // donkerder naar de kin
+      for(let i = 0; i < 2600; i++){ const v = r(); g.fillStyle = v < 0.5 ? `rgba(0,0,0,${r() * 0.08})` : `rgba(255,255,255,${r() * 0.07})`; g.fillRect(-115 + r() * 230, -155 + r() * 330, 1 + r() * 3, 1); }              // geborsteld staal
+      for(let i = 0; i < 26; i++){ g.strokeStyle = `rgba(245,248,252,${0.12 + r() * 0.22})`; g.lineWidth = 0.6 + r() * 0.8; const x = -95 + r() * 190, y = -140 + r() * 290, l = 8 + r() * 34, h = (r() - 0.5) * 1.6; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(h) * l, y + Math.sin(h) * l); g.stroke(); }   // krassen
+      for(let i = 0; i < 9; i++){ const x = -90 + r() * 180, y = -30 + r() * 180, rad = 8 + r() * 22; const q = g.createRadialGradient(x, y, 0, x, y, rad); q.addColorStop(0, `rgba(96,58,30,${0.14 + r() * 0.16})`); q.addColorStop(1, 'rgba(96,58,30,0)'); g.fillStyle = q; g.fillRect(x - rad, y - rad, rad * 2, rad * 2); }   // roestvlekjes
+      const gl = g.createRadialGradient(-34, -96, 4, -34, -96, 74); gl.addColorStop(0, 'rgba(255,255,255,0.5)'); gl.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gl; g.fillRect(-120, -160, 240, 200);   // glans op het voorhoofd
+    }
+    // naden tussen de platen: voorhoofdsband, wangplaten, kin
+    const naad = (pad) => { g.lineWidth = 4.5; g.strokeStyle = K('rgba(24,26,30,0.85)', '#5a5a5a'); pad(); g.stroke(); g.save(); g.translate(0, 2.2); g.lineWidth = 1.4; g.strokeStyle = K('rgba(255,255,255,0.35)', '#f4f4f4'); pad(); g.stroke(); g.restore(); };
+    naad(() => { g.beginPath(); g.moveTo(-108, -74); g.quadraticCurveTo(0, -96, 108, -74); });
+    naad(() => { g.beginPath(); g.moveTo(-92, -8); g.quadraticCurveTo(-70, 60, -34, 126); });
+    naad(() => { g.beginPath(); g.moveTo(92, -8); g.quadraticCurveTo(70, 60, 34, 126); });
+    naad(() => { g.beginPath(); g.moveTo(-46, 112); g.quadraticCurveTo(0, 130, 46, 112); });
+    naad(() => { g.beginPath(); g.moveTo(0, -150); g.lineTo(0, -88); });
+    g.restore();
+    // de rand van het masker: donkere lijn + lichte binnenrand (dikte van het staal)
+    vorm(); g.lineWidth = 6; g.strokeStyle = K('#17191c', '#4a4a4a'); g.stroke();
+    g.save(); g.scale(0.955, 0.962); vorm(); g.lineWidth = 2; g.strokeStyle = K('rgba(255,255,255,0.28)', '#f0f0f0'); g.stroke(); g.restore();
+    // oogspleten: schuin en boos; daarachter het donker met een flauwe gloed van de ogen
+    for(const sx of [-1, 1]){
+      g.save(); g.scale(sx, 1);
+      const oog = () => { g.beginPath(); g.moveTo(-88, -52); g.lineTo(-22, -34); g.lineTo(-20, -6); g.quadraticCurveTo(-52, 2, -84, -12); g.closePath(); };
+      oog(); g.fillStyle = K('#050506', '#101010'); g.fill();
+      if(m === 'kleur'){ g.save(); oog(); g.clip(); const q = g.createRadialGradient(-50, -24, 1, -50, -24, 26); q.addColorStop(0, 'rgba(228,255,170,0.95)'); q.addColorStop(0.25, 'rgba(120,200,90,0.55)'); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect(-90, -56, 76, 62); g.fillStyle = '#020202'; g.beginPath(); g.arc(-50, -24, 4.2, 0, Math.PI * 2); g.fill(); g.restore(); }
+      oog(); g.lineWidth = 4; g.strokeStyle = K('#101114', '#3c3c3c'); g.stroke();
+      g.beginPath(); g.moveTo(-84, -10); g.quadraticCurveTo(-52, 5, -20, -3); g.lineWidth = 1.6; g.strokeStyle = K('rgba(255,255,255,0.4)', '#ffffff'); g.stroke();     // lichtrandje onder het oog
+      g.beginPath(); g.moveTo(-96, -62); g.lineTo(-18, -41); g.lineWidth = 5; g.strokeStyle = K('rgba(20,22,26,0.55)', '#f6f6f6'); g.stroke();                              // de wenkbrauwrichel
+      g.restore();
+    }
+    // neusplaat met twee luchtsleuven
+    g.beginPath(); g.moveTo(0, -34); g.lineTo(26, 46); g.quadraticCurveTo(0, 58, -26, 46); g.closePath();
+    if(m === 'kleur'){ const q = g.createLinearGradient(-26, 0, 26, 0); q.addColorStop(0, '#7d828a'); q.addColorStop(0.45, '#eef1f5'); q.addColorStop(1, '#565a61'); g.fillStyle = q; } else g.fillStyle = '#f2f2f2';
+    g.fill(); g.lineWidth = 3; g.strokeStyle = K('#1c1e22', '#606060'); g.stroke();
+    g.fillStyle = K('#08080a', '#202020'); for(const sx of [-1, 1]){ g.beginPath(); g.ellipse(sx * 10, 40, 5, 2.4, sx * 0.4, 0, Math.PI * 2); g.fill(); }
+    // mondrooster: een donker gat met staande spijlen en een dwarsbalk
+    g.fillStyle = K('#040405', '#141414'); g.beginPath(); g.moveTo(-50, 70); g.lineTo(50, 70); g.lineTo(42, 104); g.lineTo(-42, 104); g.closePath(); g.fill(); g.lineWidth = 3.5; g.strokeStyle = K('#111215', '#3a3a3a'); g.stroke();
+    for(let k = -3; k <= 3; k++){ const x = k * 12.5; if(m === 'kleur'){ const q = g.createLinearGradient(x - 3, 0, x + 3, 0); q.addColorStop(0, '#565a60'); q.addColorStop(0.5, '#dfe3e8'); q.addColorStop(1, '#4a4d53'); g.fillStyle = q; } else g.fillStyle = '#e6e6e6'; g.fillRect(x - 3, 71, 6, 32); }
+    g.fillStyle = K('#8f949b', '#dcdcdc'); g.fillRect(-46, 84, 92, 5);
+    // klinknagels langs de rand, op de voorhoofdsband en bij de mond
+    const nagel = (x, y, rad = 3.6) => { if(m === 'kleur'){ const q = g.createRadialGradient(x - rad * 0.35, y - rad * 0.4, 0.3, x, y, rad); q.addColorStop(0, '#ffffff'); q.addColorStop(0.5, '#9aa0a8'); q.addColorStop(1, '#2a2c30'); g.fillStyle = q; } else g.fillStyle = '#ffffff'; g.beginPath(); g.arc(x, y, rad, 0, Math.PI * 2); g.fill(); if(m === 'kleur'){ g.strokeStyle = 'rgba(0,0,0,0.5)'; g.lineWidth = 1; g.stroke(); } };
+    for(let k = 0; k < 9; k++){ const t = k / 8, x = -92 + t * 184; nagel(x, -86 + Math.sin(t * Math.PI) * -9); }
+    for(const sx of [-1, 1]){ for(const [x, y] of [[100, -40], [101, 0], [95, 44], [82, 88], [60, 122], [30, 150]]) nagel(sx * x, y); for(const [x, y] of [[58, 66], [58, 106]]) nagel(sx * x, y, 3); }
+    nagel(0, 158);
+    g.restore();
+  }
+  function tekenDoek(m){
+    const W = DOEK_B, H = DOEK_B * 2, c = canvas(W, H), g = c.getContext('2d'), sc = W / 512;
+    const K = (kleur, hoogte) => m === 'kleur' ? kleur : hoogte;
+    g.scale(sc, sc);                                                    // alles hieronder in maten van 512 × 1024
+    const lap = () => { g.beginPath(); g.moveTo(6, 6); g.lineTo(506, 6); g.lineTo(506, 1014); g.lineTo(256, 898); g.lineTo(6, 1014); g.closePath(); };   // zwaluwstaart
+    g.save(); lap(); g.clip();
+    // de stof
+    if(m === 'kleur'){ const q = g.createLinearGradient(0, 0, 0, 1024); q.addColorStop(0, '#1b6233'); q.addColorStop(0.55, '#145029'); q.addColorStop(1, '#0d3a1d'); g.fillStyle = q; } else g.fillStyle = '#808080';
+    g.fillRect(0, 0, 512, 1024);
+    // plooien: lichte ruggen en donkere dalen van boven naar beneden
+    for(const [x, br, st] of [[52, 46, 1], [150, 60, -1], [246, 52, 1], [350, 64, -1], [452, 50, 1]]){ const q = g.createLinearGradient(x - br, 0, x + br, 0); const kl = st > 0 ? K('255,255,255', '255,255,255') : K('0,0,0', '0,0,0'), al = st > 0 ? K(0.13, 0.5) : K(0.3, 0.55); q.addColorStop(0, `rgba(${kl},0)`); q.addColorStop(0.5, `rgba(${kl},${al})`); q.addColorStop(1, `rgba(${kl},0)`); g.fillStyle = q; g.fillRect(x - br, 0, br * 2, 1024); }
+    // het weefsel: duizenden draadjes
+    for(let i = 0; i < 22000; i++){ const x = r() * 512, y = r() * 1024, v = r(); g.fillStyle = v < 0.5 ? `rgba(0,0,0,${K(0.05, 0.12) + r() * 0.1})` : `rgba(255,255,255,${K(0.02, 0.1) + r() * K(0.05, 0.1)})`; g.fillRect(x, y, 1, 3 + r() * 4); }
+    for(let y = 0; y < 1024; y += 4){ g.fillStyle = `rgba(0,0,0,${K(0.05, 0.1)})`; g.fillRect(0, y, 512, 1); }
+    // damast: een ingeweven ruit-met-lelie-patroon, net iets lichter dan de stof
+    g.strokeStyle = K('rgba(120,200,130,0.11)', 'rgba(255,255,255,0.16)'); g.fillStyle = K('rgba(120,200,130,0.09)', 'rgba(255,255,255,0.14)'); g.lineWidth = 2;
+    for(let ry = 0; ry < 14; ry++) for(let rx = 0; rx < 6; rx++){ const x = 46 + rx * 84 + (ry % 2) * 42, y = 40 + ry * 76; g.beginPath(); g.moveTo(x, y - 34); g.quadraticCurveTo(x + 14, y - 8, x + 34, y); g.quadraticCurveTo(x + 14, y + 8, x, y + 34); g.quadraticCurveTo(x - 14, y + 8, x - 34, y); g.quadraticCurveTo(x - 14, y - 8, x, y - 34); g.stroke(); g.beginPath(); g.ellipse(x, y, 5, 12, 0, 0, Math.PI * 2); g.fill(); g.beginPath(); g.ellipse(x, y, 12, 5, 0, 0, Math.PI * 2); g.fill(); }
+    // gouden borduurrand langs de hele omtrek (ook langs de zwaluwstaart)
+    const goud = (dikte, kleur, hoogte) => { g.lineWidth = dikte; g.strokeStyle = K(kleur, hoogte); g.lineJoin = 'miter'; g.stroke(); };
+    const rand = (inz) => { g.beginPath(); g.moveTo(6 + inz, 6 + inz); g.lineTo(506 - inz, 6 + inz); g.lineTo(506 - inz, 1014 - inz * 2.1); g.lineTo(256, 898 - inz * 1.1); g.lineTo(6 + inz, 1014 - inz * 2.1); g.closePath(); };
+    rand(22); goud(15, '#6d4d14', '#c8c8c8'); rand(22); goud(11, '#c9a24a', '#f0f0f0'); rand(22); goud(3, '#f6e3a0', '#ffffff');
+    rand(38); goud(2.5, '#b8892e', '#d8d8d8');
+    if(m === 'kleur'){ g.setLineDash([5, 4]); rand(22); goud(1.3, 'rgba(60,40,8,0.7)', '#fff'); g.setLineDash([]); }                // het stiksel in het goud
+    // bovenbalk met ranken
+    g.fillStyle = K('#7a5716', '#e0e0e0'); g.fillRect(40, 52, 432, 58);
+    if(m === 'kleur'){ const q = g.createLinearGradient(0, 52, 0, 110); q.addColorStop(0, '#e9cc7c'); q.addColorStop(0.5, '#c39a3c'); q.addColorStop(1, '#8a651c'); g.fillStyle = q; g.fillRect(43, 55, 426, 52); }
+    g.strokeStyle = K('#5a3f0e', '#909090'); g.lineWidth = 3; for(let k = 0; k < 7; k++){ const x = 70 + k * 62; g.beginPath(); g.arc(x, 81, 17, Math.PI * 0.15, Math.PI * 1.6); g.stroke(); g.beginPath(); g.arc(x + 31, 81, 17, Math.PI * 1.15, Math.PI * 2.6); g.stroke(); }
+    // hoekstukken (gouden lelies)
+    const lelie = (x, y, sch) => { g.save(); g.translate(x, y); g.scale(sch, sch); g.fillStyle = K('#d6ae52', '#f4f4f4'); g.beginPath(); g.moveTo(0, -26); g.quadraticCurveTo(11, -6, 0, 20); g.quadraticCurveTo(-11, -6, 0, -26); g.fill(); for(const sx of [-1, 1]){ g.beginPath(); g.moveTo(sx * 2, 10); g.quadraticCurveTo(sx * 26, 4, sx * 22, -14); g.quadraticCurveTo(sx * 12, -2, sx * 2, 4); g.fill(); } g.fillRect(-13, 8, 26, 5); g.strokeStyle = K('rgba(70,48,10,0.8)', '#a0a0a0'); g.lineWidth = 1.2; g.strokeRect(-13, 8, 26, 5); g.restore(); };
+    lelie(70, 160, 1); lelie(442, 160, 1); lelie(70, 820, 1); lelie(442, 820, 1);
+    // het masker met de kap
+    tekenMasker(g, m, 256, 420, 1.12);
+    // DOOM in geborduurde gouden letters, met een schaduw eronder
+    g.textAlign = 'center'; g.font = '900 104px Georgia, "Times New Roman", serif';
+    if(m === 'kleur'){ g.fillStyle = 'rgba(0,0,0,0.55)'; g.fillText('DOOM', 260, 760); const q = g.createLinearGradient(0, 680, 0, 760); q.addColorStop(0, '#f8e7a6'); q.addColorStop(0.5, '#d2a842'); q.addColorStop(1, '#8c661a'); g.fillStyle = q; g.fillText('DOOM', 256, 755); g.lineWidth = 1.5; g.strokeStyle = 'rgba(70,48,10,0.9)'; g.strokeText('DOOM', 256, 755); for(let i = 0; i < 500; i++){ g.fillStyle = `rgba(60,40,8,${r() * 0.25})`; g.fillRect(96 + r() * 320, 676 + r() * 84, 1, 4); } }
+    else { g.fillStyle = '#f4f4f4'; g.fillText('DOOM', 256, 755); }
+    g.font = '700 30px Georgia, "Times New Roman", serif'; g.fillStyle = K('#c9a24a', '#e2e2e2'); g.fillText('L A T V E R I A', 256, 806);
+    g.strokeStyle = K('#c9a24a', '#e2e2e2'); g.lineWidth = 3; for(const sx of [-1, 1]){ g.beginPath(); g.moveTo(256 + sx * 60, 832); g.lineTo(256 + sx * 170, 832); g.stroke(); } g.fillStyle = K('#e3c16a', '#f8f8f8'); g.beginPath(); g.moveTo(256, 820); g.lineTo(268, 832); g.lineTo(256, 844); g.lineTo(244, 832); g.closePath(); g.fill();
+    if(m === 'kleur'){
+      // slijtage: vuil en vocht onderaan, verbleekte banen, een paar vlekken
+      const v = g.createLinearGradient(0, 640, 0, 1024); v.addColorStop(0, 'rgba(18,14,8,0)'); v.addColorStop(1, 'rgba(18,14,8,0.5)'); g.fillStyle = v; g.fillRect(0, 640, 512, 384);
+      for(let i = 0; i < 12; i++){ const x = r() * 512; const q = g.createLinearGradient(x, 0, x + 26, 0); q.addColorStop(0, 'rgba(210,230,200,0)'); q.addColorStop(0.5, `rgba(210,230,200,${0.03 + r() * 0.05})`); q.addColorStop(1, 'rgba(210,230,200,0)'); g.fillStyle = q; g.fillRect(x, 0, 26, 1024); }
+      for(let i = 0; i < 16; i++){ const x = r() * 512, y = 120 + r() * 880, rad = 14 + r() * 46; const q = g.createRadialGradient(x, y, 0, x, y, rad); q.addColorStop(0, `rgba(20,16,10,${0.1 + r() * 0.16})`); q.addColorStop(1, 'rgba(20,16,10,0)'); g.fillStyle = q; g.fillRect(x - rad, y - rad, rad * 2, rad * 2); }
+      const sch = g.createLinearGradient(0, 0, 0, 60); sch.addColorStop(0, 'rgba(0,0,0,0.45)'); sch.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = sch; g.fillRect(0, 0, 512, 60);   // schaduw van de stang
+    }
+    g.restore();
+    if(m === 'kleur'){
+      // rafels: hapjes uit de onderranden en kleine scheurtjes in de zijkanten (het plaatje wordt daar doorzichtig)
+      g.globalCompositeOperation = 'destination-out'; g.fillStyle = '#000';
+      for(let i = 0; i < 120; i++){ const t = r(), links = r() < 0.5, x = links ? 6 + t * 250 : 506 - t * 250, y = 1014 - t * 116; const br = 2 + r() * 5, ho = 5 + r() * 16; g.beginPath(); g.moveTo(x - br, y + 3); g.lineTo(x, y - ho); g.lineTo(x + br, y + 3); g.closePath(); g.fill(); }
+      for(let i = 0; i < 30; i++){ const links = r() < 0.5, y = 200 + r() * 800, d = 2 + r() * 5; g.beginPath(); g.moveTo(links ? 4 : 508, y - 4); g.lineTo(links ? 6 + d : 506 - d, y); g.lineTo(links ? 4 : 508, y + 4); g.closePath(); g.fill(); }
+      g.globalCompositeOperation = 'source-over';
+    }
+    return c;
+  }
+  const doekNaarTex = (c) => { const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.anisotropy = KLEIN ? 4 : 8; return t; };
+  const banierTex = doekNaarTex(tekenDoek('kleur')), banierBump = doekNaarTex(tekenDoek('hoogte'));
+  // de vlag op de torens: groen doek met gouden rand en het masker in het midden
+  const tekenVlag = (m) => {
+    const c = canvas(512, 288), g = c.getContext('2d'), K = (kleur, hoogte) => m === 'kleur' ? kleur : hoogte;
+    if(m === 'kleur'){ const q = g.createLinearGradient(0, 0, 512, 0); q.addColorStop(0, '#1b6233'); q.addColorStop(1, '#0f4222'); g.fillStyle = q; } else g.fillStyle = '#808080';
+    g.fillRect(0, 0, 512, 288);
+    for(let i = 0; i < 5000; i++){ g.fillStyle = r() < 0.5 ? `rgba(0,0,0,${0.05 + r() * 0.1})` : `rgba(255,255,255,${0.02 + r() * 0.06})`; g.fillRect(r() * 512, r() * 288, 3 + r() * 4, 1); }
+    g.lineWidth = 12; g.strokeStyle = K('#c9a24a', '#f0f0f0'); g.strokeRect(12, 12, 488, 264); g.lineWidth = 2.5; g.strokeStyle = K('#f6e3a0', '#ffffff'); g.strokeRect(12, 12, 488, 264);
+    tekenMasker(g, m, 256, 140, 0.56);
+    return doekNaarTex(c);
+  };
+  const vlagTex = tekenVlag('kleur'), vlagBump = tekenVlag('hoogte');
+  // Wind: het doek hangt vast aan de stang en wappert naar onderen toe steeds meer (een vlag: vast aan de mast,
+  // wappert naar het eind). De punten van het vlak schuiven langs hun eigen normaal; het licht rekent daarna
+  // met de échte stand van elk stukje doek, zodat de plooien licht en schaduw vangen.
+  const DOEKTIJD = {value: 0}; KASTEEL_ANIM.doekTijd = DOEKTIJD;
+  function wapper(mat, vlag){
+    const vorige = mat.onBeforeCompile;
+    mat.onBeforeCompile = (sh, rend) => {
+      if(vorige) vorige(sh, rend);
+      sh.uniforms.uDoekTijd = DOEKTIJD;
+      sh.vertexShader = 'uniform float uDoekTijd;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n\t{\n'
+        + '\t\tfloat dFase = dot(position.xz, vec2(0.37, 0.61)) + position.y * 0.13;\n'
+        + (vlag
+          ? '\t\tfloat dK = uv.x;\n\t\tfloat dGolf = sin(uDoekTijd * 6.0 - uv.x * 7.5 + dFase) * 0.24 + sin(uDoekTijd * 9.7 - uv.x * 13.0 + uv.y * 3.0 + dFase) * 0.08;\n\t\ttransformed += objectNormal * dGolf * dK;\n\t\ttransformed.y -= dK * dK * 0.12 * (0.6 + 0.4 * sin(uDoekTijd * 2.1 + dFase));\n'
+          : '\t\tfloat dK = 1.0 - uv.y;\n\t\tfloat dPlooi = (sin(uv.x * 15.7 + dFase) * 0.5 + 0.5) * 0.07 * smoothstep(0.0, 0.12, dK);\n\t\tfloat dGolf = sin(uDoekTijd * 1.6 + uv.x * 3.6 + dK * 4.5 + dFase) * 0.5 + sin(uDoekTijd * 2.7 + dK * 8.0 + dFase * 1.7) * 0.3 + 0.8;\n\t\ttransformed += objectNormal * (dPlooi + dGolf * 0.16 * dK * dK);\n')
+        + '\t}');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n\t{\n\t\tvec3 dVlak = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition)));\n\t\tif(dot(dVlak, normal) < 0.0) dVlak = -dVlak;\n\t\tnormal = normalize(mix(normal, dVlak, 0.8));\n\t}');
+    };
+    return mat;
+  }
   // ── donkere Doom-steen voor de toren in zee ──
   const doomTex = (() => {
     const c = canvas(256, 256), g = c.getContext('2d');
@@ -3301,7 +3438,7 @@ function updateStad(dt, t){
   const binStamMat = gebakken({map: schorsTex, roughness: 0.95});
   const binKoperMat = gebakken({color: 0x8a5426, roughness: 0.35, metalness: 0.7});
   const binStaalMat = gebakken({color: 0x5a5d64, roughness: 0.35, metalness: 0.8});
-  const binBanierMat = gebakken({map: banierTex, roughness: 0.9, side: THREE.DoubleSide});
+  const binBanierMat = gebakken({map: banierTex, roughness: 0.9, side: THREE.DoubleSide, alphaTest: 0.5});
   const binGoudMat = gebakken({color: 0xd9a84a, roughness: 0.35, metalness: 0.7});
   const kristalMat = new THREE.MeshStandardMaterial({color: 0x9fe8ff, emissive: 0x3fc0ff, emissiveIntensity: 1.6, roughness: 0.1, transparent: true, opacity: 0.85});
   // 13 nov: glas-in-lood voor de ramen binnen (spitsboog, loodlijnen, groen/goud/blauw glas waar daglicht doorheen valt)
@@ -3338,7 +3475,8 @@ function updateStad(dt, t){
   const koperMat = new THREE.MeshStandardMaterial({color: 0xb5713a, roughness: 0.32, metalness: 0.85, envMap: env, envMapIntensity: 0.8});
   const donkerMat = new THREE.MeshStandardMaterial({color: 0x15151a, roughness: 0.8});                                   // raamgaten, poort
   const raamMat = new THREE.MeshStandardMaterial({color: 0x2a2416, emissive: 0xffb347, emissiveIntensity: 0.55, roughness: 0.6}); // warm licht achter de ramen
-  const banierMat = new THREE.MeshStandardMaterial({map: banierTex, roughness: 0.9, side: THREE.DoubleSide});
+  const banierMat = wapper(new THREE.MeshStandardMaterial({map: banierTex, bumpMap: banierBump, bumpScale: 0.07, roughness: 0.82, metalness: 0.0, side: THREE.DoubleSide, alphaTest: 0.5}), false);
+  const vlagMat = wapper(new THREE.MeshStandardMaterial({map: vlagTex, bumpMap: vlagBump, bumpScale: 0.04, roughness: 0.85, side: THREE.DoubleSide}), true);
   const goudMat = new THREE.MeshStandardMaterial({color: 0xd9a84a, roughness: 0.35, metalness: 0.8, envMap: env});
   const doomMat = new THREE.MeshStandardMaterial({map: doomTex, roughness: 0.6, metalness: 0.3});
   const gloeiMat = new THREE.MeshBasicMaterial({color: 0xff2a10});
@@ -3390,7 +3528,7 @@ function updateStad(dt, t){
   })();
   const haagMat = new THREE.MeshStandardMaterial({map: tex(haagDoek), bumpMap: tex(haagDoek), bumpScale: 0.1, roughness: 0.95});
 
-  const bak = {steen: [], leien: [], koper: [], donker: [], raam: [], banier: [], goud: [], doom: [], gloei: [], stam: [], den: [], rood: [], haag: [], water: [], rots: [], kei: [], vlam: [], staal: [], roodDonker: [], loofRood: [], loofGroen: [], naald: [], schors: [], spriet: [], tuinGras: [], bosgrond: [], steenBinnen: [], steenBinnen2: [], tapijt: [], marmer: [], kristal: [], glas: [], straal: [], binDonker: [], binStam: [], binKoper: [], binStaal: [], binBanier: [], binGoud: []};
+  const bak = {steen: [], leien: [], koper: [], donker: [], raam: [], banier: [], vlag: [], goud: [], doom: [], gloei: [], stam: [], den: [], rood: [], haag: [], water: [], rots: [], kei: [], vlam: [], staal: [], roodDonker: [], loofRood: [], loofGroen: [], naald: [], schors: [], spriet: [], tuinGras: [], bosgrond: [], steenBinnen: [], steenBinnen2: [], tapijt: [], marmer: [], kristal: [], glas: [], straal: [], binDonker: [], binStam: [], binKoper: [], binStaal: [], binBanier: [], binGoud: []};
   const G = new THREE.Group(); G.position.set(C.x, Y, C.z);
   KASTEEL_ANIM.groep = G;
 
@@ -3505,7 +3643,7 @@ function updateStad(dt, t){
     kegel(bak.leien, rr + 1.1, dakH, x, h + 0.9, z, 20);
     kegel(bak.koper, 0.45, 3.2, x, h + 0.9 + dakH - 0.4, z, 8);
     const bol = new THREE.SphereGeometry(0.35, 8, 6); bol.translate(x, h + 0.9 + dakH + 2.9, z); bak.koper.push(bol);
-    if(opts.vlag){ doos(bak.goud, 0.08, 2.4, 0.08, x, h + 0.9 + dakH + 2.9, z, 0, 1); const vl = new THREE.PlaneGeometry(1.6, 0.9); vl.translate(x + 0.85, h + 0.9 + dakH + 4.7, z); bak.banier.push(vl); }
+    if(opts.vlag){ doos(bak.goud, 0.08, 2.4, 0.08, x, h + 0.9 + dakH + 2.9, z, 0, 1); const vl = new THREE.PlaneGeometry(1.6, 0.9, 12, 6); vl.translate(x + 0.85, h + 0.9 + dakH + 4.7, z); bak.vlag.push(vl); }
     // smalle ramen (boogjes) rondom, op twee hoogtes
     const ramen = opts.ramen === undefined ? 2 : opts.ramen;
     for(let v = 0; v < ramen; v++){ const yy = h * (0.3 + v * 0.3); for(let k = 0; k < 4; k++){ const a = k / 4 * Math.PI * 2 + 0.4; raamGotisch(x + Math.cos(a) * rr, yy, z + Math.sin(a) * rr, -a + Math.PI / 2, 0.55, 1.7, (v + k) % 2 === 0); } }
@@ -3537,9 +3675,19 @@ function updateStad(dt, t){
     bots(x - hx, x + hx, z - hz, z + hz, y0 - 1, y0 + h + dakH);
   }
   // ── banier: groen doek met gouden rand aan een stok tegen de muur ──
+  const doek = (w, h) => new THREE.PlaneGeometry(w, h, 10, 22);        // veel vakjes: het doek kan plooien en wapperen
   function banier(x, y, z, ry, hoog = 5){
-    const d = new THREE.PlaneGeometry(2.2, hoog); d.rotateY(ry); d.translate(x, y, z); bak.banier.push(d);
-    const rand = new THREE.PlaneGeometry(2.4, 0.25); rand.rotateY(ry); rand.translate(x, y + hoog / 2 + 0.1, z); bak.goud.push(rand);
+    const d = doek(2.2, hoog); d.rotateY(ry); d.translate(x, y, z); bak.banier.push(d);
+    // 23 nov: een ijzeren stang met gouden knoppen, twee muurbeugels en ringen waar het doek aan hangt
+    const top = y + hoog / 2, nx = Math.sin(ry), nz = Math.cos(ry), bx = Math.cos(ry), bz = -Math.sin(ry);      // n = van de muur af, b = langs het doek
+    const stang = new THREE.CylinderGeometry(0.055, 0.055, 2.75, 8); stang.rotateZ(Math.PI / 2); stang.rotateY(ry); stang.translate(x + nx * 0.06, top + 0.1, z + nz * 0.06); bak.donker.push(stang);
+    for(const sgn of [-1, 1]){
+      const knop = new THREE.SphereGeometry(0.12, 8, 6); knop.translate(x + nx * 0.06 + bx * sgn * 1.42, top + 0.1, z + nz * 0.06 + bz * sgn * 1.42); bak.goud.push(knop);
+      const punt = new THREE.ConeGeometry(0.07, 0.24, 6); punt.rotateZ(-sgn * Math.PI / 2); punt.rotateY(ry); punt.translate(x + nx * 0.06 + bx * sgn * 1.6, top + 0.1, z + nz * 0.06 + bz * sgn * 1.6); bak.goud.push(punt);
+      const beugel = new THREE.BoxGeometry(0.07, 0.07, 0.34); beugel.rotateY(ry); beugel.translate(x - nx * 0.1 + bx * sgn * 1.18, top + 0.1, z - nz * 0.1 + bz * sgn * 1.18); bak.donker.push(beugel);
+      const kwast = new THREE.ConeGeometry(0.07, 0.34, 6); kwast.translate(x + nx * 0.06 + bx * sgn * 1.42, top - 0.2, z + nz * 0.06 + bz * sgn * 1.42); bak.goud.push(kwast);
+    }
+    for(let k = 0; k < 5; k++){ const ring = new THREE.TorusGeometry(0.085, 0.018, 5, 10); ring.rotateY(ry + Math.PI / 2); ring.translate(x + nx * 0.06 + bx * (k - 2) * 0.5, top + 0.06, z + nz * 0.06 + bz * (k - 2) * 0.5); bak.goud.push(ring); }
   }
   // ── bomen: dennen (drie kegels) en rode bomen (bolkruin) ──
   // een kaartje (vierkant plaatje) met een kleurtint, als onderdeel van een kruin
@@ -3677,7 +3825,7 @@ function updateStad(dt, t){
   for(let k = -2; k <= 2; k++) doos(bak.donker, 0.12, 6.4, 0.12, XV + DIK / 2 + 0.6, 0.6, k * 1.4, 0, 1);   // valhek
   bots(XV - 2.3, XV + 2.3, -4, 4, MH - 2, MH + 3);
   banier(XV + DIK / 2 + 1.4, 11.5, 0, Math.PI / 2, 4.5);                           // groot Doom-doek boven de poort
-  banier(XV + 5.5 + 0.4, 9, -9.5, Math.PI / 2, 6); banier(XV + 5.5 + 0.4, 9, 9.5, Math.PI / 2, 6);
+  banier(XV + 5.5 + 0.4, 10, -9.5, Math.PI / 2, 6); banier(XV + 5.5 + 0.4, 10, 9.5, Math.PI / 2, 6);   // 23 nov: 1 m hoger, de fakkel stak door de zwaluwstaart
 
   // ── hoek- en zijtorens ──
   toren(28, -ZB, 5.2, 15, 9);                           // voor-rechts
@@ -3786,8 +3934,8 @@ function updateStad(dt, t){
     for(const sz of [-1, 1]){ cil(bak.koper, 0.18, 0.12, 1.6, tx + 2.0, vloerY + 0.4, kz + sz * 3.0, 8, 1); for(let k = 0; k < 3; k++){ const a = k / 3 * Math.PI * 2; cil(bak.koper, 0.04, 0.04, 0.35, tx + 2.0 + Math.cos(a) * 0.25, vloerY + 2.0, kz + sz * 3.0 + Math.sin(a) * 0.25, 5, 1); vuur(tx + 2.0 + Math.cos(a) * 0.25, vloerY + 2.36, kz + sz * 3.0 + Math.sin(a) * 0.25, 0.3); } LICHTEN.push([tx + 2.0, vloerY + 2.4, kz + sz * 3.0, 1.0, 0.75, 0.45, 3.2, 0.8]); }
     for(const sz of [-1, 1]){ const pt = new THREE.ConeGeometry(0.25, 0.8, 4); pt.rotateY(Math.PI / 4); pt.translate(tx - 1.1, vloerY + 5.3, kz + sz * 0.8); bak.staal.push(pt); }
     bots(tx - 1.3, tx + 0.4, kz - 1, kz + 1, vloerY + 0.8, vloerY + 2.0);
-    { const d = new THREE.PlaneGeometry(4.5, 9); d.rotateY(Math.PI / 2); d.translate(kx - 11 + DK + 0.05, T + 8.5, kz); bak.banier.push(d); }   // groot Doom-doek achter de troon
-    for(const sz of [-1, 1]){ const d = new THREE.PlaneGeometry(2.2, 6); d.rotateY(Math.PI / 2); d.translate(kx - 11 + DK + 0.05, T + 7.5, kz + sz * 6); bak.banier.push(d); }
+    { const d = doek(4.5, 9); d.rotateY(Math.PI / 2); d.translate(kx - 11 + DK + 0.05, T + 8.5, kz); bak.banier.push(d); }   // groot Doom-doek achter de troon
+    for(const sz of [-1, 1]){ const d = doek(2.2, 6); d.rotateY(Math.PI / 2); d.translate(kx - 11 + DK + 0.05, T + 7.5, kz + sz * 6); bak.banier.push(d); }
     for(const sz of [-1, 1]) { cil(bak.donker, 0.5, 0.4, 0.5, tx + 1.4, vloerY + 0.4, kz + sz * 2.0, 8, 1); vuur(tx + 1.4, vloerY + 0.85, kz + sz * 2.0, 1.3); vuur(tx + 1.52, vloerY + 0.85, kz + sz * 2.0 - 0.14, 0.9); vuur(tx + 1.3, vloerY + 0.85, kz + sz * 2.0 + 0.13, 0.8); LICHTEN.push([tx + 1.4, vloerY + 1.3, kz + sz * 2.0, 1.0, 0.6, 0.3, 5.0, 1.4]); }   // vuurkorven naast de troon
     // open haard in de zijmuur (+z) met vuur
     doos(bak.steenBinnen2, 4.2, 3.2, 0.9, kx + 3, vloerY, kz + 11 - DK - 0.45, 0, 2); doos(bak.donker, 2.6, 2.2, 0.6, kx + 3, vloerY, kz + 11 - DK - 0.63, 0, 1);   /* 13 nov: de donkere stookruimte zat helemaal ín het steen verstopt; nu steekt hij er 3 cm voor */
@@ -3821,7 +3969,7 @@ function updateStad(dt, t){
     }
     // een paar tonnen, een kist en wandtapijten langs de zijkanten
     ton(kx + 6, kz - 11 + DK + 1.2, vloerY); ton(kx + 7, kz - 11 + DK + 1.0, vloerY); kist(kx + 4.5, kz - 11 + DK + 1.1, vloerY, 0.2);
-    for(const dx of [-6, 6]) for(const sz of [-1, 1]){ const d = new THREE.PlaneGeometry(2.0, 4.5); d.rotateY(sz > 0 ? Math.PI : 0); d.translate(kx + dx, T + 7, kz + sz * (11 - DK - 0.08)); bak.banier.push(d); }
+    for(const dx of [-6, 6]) for(const sz of [-1, 1]){ const d = doek(2.0, 4.5); d.rotateY(sz > 0 ? Math.PI : 0); d.translate(kx + dx, T + 7, kz + sz * (11 - DK - 0.08)); bak.banier.push(d); }
     // ── 13 nov ("1000x realistischer"): de zaal aangekleed als een echte burchtzaal ──
     // plint onderaan en kroonlijst bovenaan langs de muren (bij de poort onderbroken)
     { const HB = 11 - DK - 0.03, LB = 2 * HB;
@@ -3922,7 +4070,7 @@ function updateStad(dt, t){
     kegel(bak.leien, 9.4, 22, kx, T + voetH + 39, kz, 24);
     kegel(bak.koper, 0.6, 7, kx, T + voetH + 39 + 21.5, kz, 8);
     const bol = new THREE.SphereGeometry(0.6, 8, 6); bol.translate(kx, T + voetH + 39 + 28.2, kz); bak.koper.push(bol);
-    doos(bak.goud, 0.1, 3.5, 0.1, kx, T + voetH + 39 + 28.5, kz, 0, 1); const vl = new THREE.PlaneGeometry(2.4, 1.3); vl.translate(kx + 1.3, T + voetH + 39 + 31.2, kz); bak.banier.push(vl);
+    doos(bak.goud, 0.1, 3.5, 0.1, kx, T + voetH + 39 + 28.5, kz, 0, 1); const vl = new THREE.PlaneGeometry(2.4, 1.3, 12, 6); vl.translate(kx + 1.3, T + voetH + 39 + 31.2, kz); bak.vlag.push(vl);
     for(let v = 0; v < 4; v++) for(let k = 0; k < 6; k++){ const a = k / 6 * Math.PI * 2 + v * 0.5, yy = T + voetH + 6 + v * 8; raamGotisch(kx + Math.cos(a) * 8.4, yy, kz + Math.sin(a) * 8.4, -a + Math.PI / 2, 0.6, 2.2, (k + v) % 2 === 0); }
     for(let k = 0; k < 4; k++){ const a = k / 4 * Math.PI * 2; raamGotisch(kx + Math.cos(a) * 11.02, T + 8, kz + Math.sin(a) * 11.02, -a + Math.PI / 2, 1.0, 2.6, true); }   // ramen in de voet
     dakRibben(kx, kz, 9.4, 22, T + voetH + 39, 10);
@@ -4015,11 +4163,11 @@ function updateStad(dt, t){
   }
 
   // ════════ ALLES SAMENVOEGEN EN IN DE SCÈNE ════════
-  const mats = {steen: steenMat, leien: leienMat, koper: koperMat, donker: donkerMat, raam: raamMat, banier: banierMat, goud: goudMat, doom: doomMat, gloei: gloeiMat, stam: stamMat, den: denMat, rood: roodMat, haag: haagMat, water: waterMat, rots: rotsMat, bosgrond: bosgrondMat, kei: keiMat, vlam: vlamMat, staal: staalMat, roodDonker: roodDonkerMat, loofRood: loofRoodMat, loofGroen: loofGroenMat, naald: naaldMat, schors: schorsMat, spriet: sprietMat, tuinGras: tuinGrasMat, steenBinnen: steenBinnenMat, steenBinnen2: steenBinnen2Mat, tapijt: tapijtMat, marmer: marmerMat, kristal: kristalMat, glas: glasMat, straal: straalMat, binDonker: binDonkerMat, binStam: binStamMat, binKoper: binKoperMat, binStaal: binStaalMat, binBanier: binBanierMat, binGoud: binGoudMat};
+  const mats = {steen: steenMat, leien: leienMat, koper: koperMat, donker: donkerMat, raam: raamMat, banier: banierMat, vlag: vlagMat, goud: goudMat, doom: doomMat, gloei: gloeiMat, stam: stamMat, den: denMat, rood: roodMat, haag: haagMat, water: waterMat, rots: rotsMat, bosgrond: bosgrondMat, kei: keiMat, vlam: vlamMat, staal: staalMat, roodDonker: roodDonkerMat, loofRood: loofRoodMat, loofGroen: loofGroenMat, naald: naaldMat, schors: schorsMat, spriet: sprietMat, tuinGras: tuinGrasMat, steenBinnen: steenBinnenMat, steenBinnen2: steenBinnen2Mat, tapijt: tapijtMat, marmer: marmerMat, kristal: kristalMat, glas: glasMat, straal: straalMat, binDonker: binDonkerMat, binStam: binStamMat, binKoper: binKoperMat, binStaal: binStaalMat, binBanier: binBanierMat, binGoud: binGoudMat};
   for(const naam in bak){
     if(!bak[naam].length) continue;
     const m = new THREE.Mesh(voegSamen(bak[naam]), mats[naam]);
-    m.castShadow = !['gloei', 'banier', 'loofRood', 'loofGroen', 'naald', 'spriet', 'tuinGras', 'vlam', 'glas', 'straal', 'bosgrond'].includes(naam); if(naam === 'straal') m.renderOrder = 3; m.receiveShadow = true;
+    m.castShadow = !['gloei', 'banier', 'vlag', 'loofRood', 'loofGroen', 'naald', 'spriet', 'tuinGras', 'vlam', 'glas', 'straal', 'bosgrond'].includes(naam); if(naam === 'straal') m.renderOrder = 3; m.receiveShadow = true;
     G.add(m);
   }
   // de druppels van de fontein: een wolk puntjes die uit het spuitmondje omhoog gaan en in de bak vallen
