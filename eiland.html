@@ -449,7 +449,7 @@ function updateKasteel(dt, t){
     D.torso.rotation.set(Math.sin(t * 0.43) * 0.012, 0, -Math.sin(e * Math.PI) * 0.3 - D.w * 0.05);   // bij het opstaan buigt hij even voorover
     D.torso.scale.y = 1 + 0.011 * Math.sin(t * 1.2);
     for(let i = 0; i < 2; i++){ const m = D.armen[i]; m.arm.quaternion.copy(D.id).slerp(m.qU, e); if(D.w > 0.01) m.arm.quaternion.multiply(D.q.setFromAxisAngle(D.as, (i ? 1 : -1) * zwaai * 0.32)); m.onder.quaternion.copy(D.id).slerp(m.qF, e); }
-    if(A.oogMat){ const gl = 0.72 + 0.28 * Math.sin(t * 2.3) * Math.sin(t * 0.71); A.oogMat.color.setRGB(0.78 * gl, gl, 0.48 * gl); }   // de ogen gloeien op en neer
+    if(A.oogMat){ const gl = 0.72 + 0.28 * Math.sin(t * 2.3) * Math.sin(t * 0.71); A.oogMat.color.setRGB(gl, 0.3 * gl, 0.16 * gl); }   // de ogen gloeien op en neer
     // het hoofd kijkt je na (bovenop de draai van het lijf)
     const dichtbij = afst < 40 && Math.abs(dy) < 14;
     let rel = Math.atan2(-dz, dx) - D.lijf; rel = Math.atan2(Math.sin(rel), Math.cos(rel));
@@ -3182,9 +3182,9 @@ function updateStad(dt, t){
   // groen uitgeslagen koper (patina): schubben met kleurverschil, witte kalkstrepen en donkere vegen
   const leienDoek = (() => {
     const c = canvas(512, 512), g = c.getContext('2d');
-    g.fillStyle = '#3f6a48'; g.fillRect(0, 0, 512, 512);
+    g.fillStyle = '#6a2a26'; g.fillRect(0, 0, 512, 512);
     for(let y = 0; y < 512; y += 20){ const off = (y / 20 % 2) * 14; for(let x = -off; x < 512; x += 28){
-      const v = r(), bl = r() < 0.12 ? 18 : 0; g.fillStyle = `rgb(${62 + v * 34},${112 + v * 40 + bl},${80 + v * 30 + bl})`;
+      const v = r(), bl = r() < 0.12 ? 18 : 0; g.fillStyle = `rgb(${128 + v * 44 + bl},${40 + v * 22},${36 + v * 20})`;   // Brian 23 nov: de daken zijn rood
       g.beginPath(); g.moveTo(x, y); g.lineTo(x + 28, y); g.lineTo(x + 28, y + 14); g.arc(x + 14, y + 14, 14, 0, Math.PI); g.closePath(); g.fill();
       g.fillStyle = 'rgba(0,0,0,0.3)'; g.fillRect(x, y + 17, 28, 3);
       g.fillStyle = 'rgba(255,255,255,0.08)'; g.fillRect(x + 2, y + 1, 24, 3);
@@ -3223,7 +3223,7 @@ function updateStad(dt, t){
     g.save(); g.translate(cx, cy); g.scale(sc, sc);
     // de kap achter het masker
     g.beginPath(); g.moveTo(0, -190); g.bezierCurveTo(150, -190, 172, -40, 150, 70); g.bezierCurveTo(132, 150, 60, 196, 0, 204); g.bezierCurveTo(-60, 196, -132, 150, -150, 70); g.bezierCurveTo(-172, -40, -150, -190, 0, -190); g.closePath();
-    if(m === 'kleur'){ const q = g.createRadialGradient(0, -20, 30, 0, 0, 210); q.addColorStop(0, '#0a2413'); q.addColorStop(1, '#134a25'); g.fillStyle = q; } else g.fillStyle = '#9a9a9a';
+    if(m === 'kleur'){ const q = g.createRadialGradient(0, -20, 30, 0, 0, 210); q.addColorStop(0, '#240a0a'); q.addColorStop(1, '#4a1313'); g.fillStyle = q; } else g.fillStyle = '#9a9a9a';
     g.fill(); g.lineWidth = 7; g.strokeStyle = K('#b8892e', '#e8e8e8'); g.stroke(); g.lineWidth = 2; g.strokeStyle = K('#f0d27a', '#ffffff'); g.stroke();
     // het masker: omtrek
     const vorm = () => { g.beginPath(); g.moveTo(0, -150); g.bezierCurveTo(70, -152, 108, -120, 110, -50); g.bezierCurveTo(112, 20, 96, 92, 62, 132); g.bezierCurveTo(40, 156, 16, 166, 0, 168); g.bezierCurveTo(-16, 166, -40, 156, -62, 132); g.bezierCurveTo(-96, 92, -112, 20, -110, -50); g.bezierCurveTo(-108, -120, -70, -152, 0, -150); g.closePath(); };
@@ -3254,7 +3254,7 @@ function updateStad(dt, t){
       g.save(); g.scale(sx, 1);
       const oog = () => { g.beginPath(); g.moveTo(-88, -52); g.lineTo(-22, -34); g.lineTo(-20, -6); g.quadraticCurveTo(-52, 2, -84, -12); g.closePath(); };
       oog(); g.fillStyle = K('#050506', '#101010'); g.fill();
-      if(m === 'kleur'){ g.save(); oog(); g.clip(); const q = g.createRadialGradient(-50, -24, 1, -50, -24, 26); q.addColorStop(0, 'rgba(228,255,170,0.95)'); q.addColorStop(0.25, 'rgba(120,200,90,0.55)'); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect(-90, -56, 76, 62); g.fillStyle = '#020202'; g.beginPath(); g.arc(-50, -24, 4.2, 0, Math.PI * 2); g.fill(); g.restore(); }
+      if(m === 'kleur'){ g.save(); oog(); g.clip(); const q = g.createRadialGradient(-50, -24, 1, -50, -24, 26); q.addColorStop(0, 'rgba(255,210,170,0.95)'); q.addColorStop(0.25, 'rgba(230,60,40,0.6)'); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect(-90, -56, 76, 62); g.fillStyle = '#020202'; g.beginPath(); g.arc(-50, -24, 4.2, 0, Math.PI * 2); g.fill(); g.restore(); }
       oog(); g.lineWidth = 4; g.strokeStyle = K('#101114', '#3c3c3c'); g.stroke();
       g.beginPath(); g.moveTo(-84, -10); g.quadraticCurveTo(-52, 5, -20, -3); g.lineWidth = 1.6; g.strokeStyle = K('rgba(255,255,255,0.4)', '#ffffff'); g.stroke();     // lichtrandje onder het oog
       g.beginPath(); g.moveTo(-96, -62); g.lineTo(-18, -41); g.lineWidth = 5; g.strokeStyle = K('rgba(20,22,26,0.55)', '#f6f6f6'); g.stroke();                              // de wenkbrauwrichel
@@ -3283,7 +3283,7 @@ function updateStad(dt, t){
     const lap = () => { g.beginPath(); g.moveTo(6, 6); g.lineTo(506, 6); g.lineTo(506, 1014); g.lineTo(256, 898); g.lineTo(6, 1014); g.closePath(); };   // zwaluwstaart
     g.save(); lap(); g.clip();
     // de stof
-    if(m === 'kleur'){ const q = g.createLinearGradient(0, 0, 0, 1024); q.addColorStop(0, '#1b6233'); q.addColorStop(0.55, '#145029'); q.addColorStop(1, '#0d3a1d'); g.fillStyle = q; } else g.fillStyle = '#808080';
+    if(m === 'kleur'){ const q = g.createLinearGradient(0, 0, 0, 1024); q.addColorStop(0, '#7a1a1a'); q.addColorStop(0.55, '#641414'); q.addColorStop(1, '#480d0d'); g.fillStyle = q; } else g.fillStyle = '#808080';
     g.fillRect(0, 0, 512, 1024);
     // plooien: lichte ruggen en donkere dalen van boven naar beneden
     for(const [x, br, st] of [[52, 46, 1], [150, 60, -1], [246, 52, 1], [350, 64, -1], [452, 50, 1]]){ const q = g.createLinearGradient(x - br, 0, x + br, 0); const kl = st > 0 ? K('255,255,255', '255,255,255') : K('0,0,0', '0,0,0'), al = st > 0 ? K(0.13, 0.5) : K(0.3, 0.55); q.addColorStop(0, `rgba(${kl},0)`); q.addColorStop(0.5, `rgba(${kl},${al})`); q.addColorStop(1, `rgba(${kl},0)`); g.fillStyle = q; g.fillRect(x - br, 0, br * 2, 1024); }
@@ -3291,7 +3291,7 @@ function updateStad(dt, t){
     for(let i = 0; i < 22000; i++){ const x = r() * 512, y = r() * 1024, v = r(); g.fillStyle = v < 0.5 ? `rgba(0,0,0,${K(0.05, 0.12) + r() * 0.1})` : `rgba(255,255,255,${K(0.02, 0.1) + r() * K(0.05, 0.1)})`; g.fillRect(x, y, 1, 3 + r() * 4); }
     for(let y = 0; y < 1024; y += 4){ g.fillStyle = `rgba(0,0,0,${K(0.05, 0.1)})`; g.fillRect(0, y, 512, 1); }
     // damast: een ingeweven ruit-met-lelie-patroon, net iets lichter dan de stof
-    g.strokeStyle = K('rgba(120,200,130,0.11)', 'rgba(255,255,255,0.16)'); g.fillStyle = K('rgba(120,200,130,0.09)', 'rgba(255,255,255,0.14)'); g.lineWidth = 2;
+    g.strokeStyle = K('rgba(230,130,120,0.11)', 'rgba(255,255,255,0.16)'); g.fillStyle = K('rgba(230,130,120,0.09)', 'rgba(255,255,255,0.14)'); g.lineWidth = 2;
     for(let ry = 0; ry < 14; ry++) for(let rx = 0; rx < 6; rx++){ const x = 46 + rx * 84 + (ry % 2) * 42, y = 40 + ry * 76; g.beginPath(); g.moveTo(x, y - 34); g.quadraticCurveTo(x + 14, y - 8, x + 34, y); g.quadraticCurveTo(x + 14, y + 8, x, y + 34); g.quadraticCurveTo(x - 14, y + 8, x - 34, y); g.quadraticCurveTo(x - 14, y - 8, x, y - 34); g.stroke(); g.beginPath(); g.ellipse(x, y, 5, 12, 0, 0, Math.PI * 2); g.fill(); g.beginPath(); g.ellipse(x, y, 12, 5, 0, 0, Math.PI * 2); g.fill(); }
     // gouden borduurrand langs de hele omtrek (ook langs de zwaluwstaart)
     const goud = (dikte, kleur, hoogte) => { g.lineWidth = dikte; g.strokeStyle = K(kleur, hoogte); g.lineJoin = 'miter'; g.stroke(); };
@@ -3336,7 +3336,7 @@ function updateStad(dt, t){
   // de vlag op de torens: groen doek met gouden rand en het masker in het midden
   const tekenVlag = (m) => {
     const c = canvas(512, 288), g = c.getContext('2d'), K = (kleur, hoogte) => m === 'kleur' ? kleur : hoogte;
-    if(m === 'kleur'){ const q = g.createLinearGradient(0, 0, 512, 0); q.addColorStop(0, '#1b6233'); q.addColorStop(1, '#0f4222'); g.fillStyle = q; } else g.fillStyle = '#808080';
+    if(m === 'kleur'){ const q = g.createLinearGradient(0, 0, 512, 0); q.addColorStop(0, '#7a1a1a'); q.addColorStop(1, '#521010'); g.fillStyle = q; } else g.fillStyle = '#808080';
     g.fillRect(0, 0, 512, 288);
     for(let i = 0; i < 5000; i++){ g.fillStyle = r() < 0.5 ? `rgba(0,0,0,${0.05 + r() * 0.1})` : `rgba(255,255,255,${0.02 + r() * 0.06})`; g.fillRect(r() * 512, r() * 288, 3 + r() * 4, 1); }
     g.lineWidth = 12; g.strokeStyle = K('#c9a24a', '#f0f0f0'); g.strokeRect(12, 12, 488, 264); g.lineWidth = 2.5; g.strokeStyle = K('#f6e3a0', '#ffffff'); g.strokeRect(12, 12, 488, 264);
@@ -3572,13 +3572,13 @@ function updateStad(dt, t){
   const granietMat = verweer(new THREE.MeshStandardMaterial({map: tex(granietDoek), bumpMap: tex(granietDoek), bumpScale: 0.05, roughness: 0.9}), {tint: [0.78, 0.8, 0.88], mos: 0.9, onderMos: 0, voet: 0, strepen: 1.2, vlek: 0.6});
   const doomStofMat = (() => {
     const c = canvas(256, 256), g = c.getContext('2d');
-    g.fillStyle = '#1d5a2c'; g.fillRect(0, 0, 256, 256);
-    for(let i = 0; i < 9000; i++){ g.fillStyle = r() < 0.5 ? `rgba(0,0,0,${0.05 + r() * 0.14})` : `rgba(140,220,150,${0.02 + r() * 0.07})`; g.fillRect(r() * 256, r() * 256, 1, 2 + r() * 4); }
+    g.fillStyle = '#7a1616'; g.fillRect(0, 0, 256, 256);
+    for(let i = 0; i < 9000; i++){ g.fillStyle = r() < 0.5 ? `rgba(0,0,0,${0.05 + r() * 0.14})` : `rgba(255,150,130,${0.02 + r() * 0.07})`; g.fillRect(r() * 256, r() * 256, 1, 2 + r() * 4); }
     for(let y = 0; y < 256; y += 3){ g.fillStyle = 'rgba(0,0,0,0.07)'; g.fillRect(0, y, 256, 1); }
     return new THREE.MeshStandardMaterial({map: tex(c), bumpMap: tex(c), bumpScale: 0.03, roughness: 0.92, side: THREE.DoubleSide});
   })();
   const harnasMat = new THREE.MeshStandardMaterial({map: tex(maskerDoek), bumpMap: tex(maskerDoek), bumpScale: 0.025, color: 0xb9bec7, roughness: 0.42, metalness: 0.55, envMap: env, envMapIntensity: 0.4, emissive: 0x23262b});   // niet te donker: binnen is weinig licht
-  const oogMat = new THREE.MeshBasicMaterial({color: 0xc6ff7a}); KASTEEL_ANIM.oogMat = oogMat;                                    // de gloed achter de oogspleten
+  const oogMat = new THREE.MeshBasicMaterial({color: 0xff5a3a}); KASTEEL_ANIM.oogMat = oogMat;                                    // de gloed achter de oogspleten
   // eiken planken met ijzeren banden en nagels (de poortdeuren)
   const houtDoek = (() => {
     const c = canvas(512, 512), g = c.getContext('2d');
