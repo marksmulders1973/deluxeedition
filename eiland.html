@@ -3310,7 +3310,7 @@ function updateStad(dt, t){
   const doomTex = (() => {
     const c = canvas(256, 256), g = c.getContext('2d');
     g.fillStyle = '#1c1b20'; g.fillRect(0, 0, 256, 256);
-    for(let y = 0; y < 256; y += 24) for(let x = 0; x < 256; x += 48){ const v = 22 + r() * 16; g.fillStyle = `rgb(${v},${v - 2},${v + 4})`; g.fillRect(x + 1, y + 1, 46, 22); }
+    for(let y = 0; y < 256; y += 24) for(let x = 0; x < 256; x += 48){ const v = 40 + r() * 26; g.fillStyle = `rgb(${v},${v - 2},${v + 6})`; g.fillRect(x + 2, y + 2, 44, 20); g.fillStyle = 'rgba(255,255,255,0.07)'; g.fillRect(x + 2, y + 2, 44, 3); g.fillStyle = 'rgba(0,0,0,0.3)'; g.fillRect(x + 2, y + 19, 44, 3); }
     return tex(c);
   })();
 
@@ -3478,7 +3478,65 @@ function updateStad(dt, t){
   const banierMat = wapper(new THREE.MeshStandardMaterial({map: banierTex, bumpMap: banierBump, bumpScale: 0.07, roughness: 0.82, metalness: 0.0, side: THREE.DoubleSide, alphaTest: 0.5}), false);
   const vlagMat = wapper(new THREE.MeshStandardMaterial({map: vlagTex, bumpMap: vlagBump, bumpScale: 0.04, roughness: 0.85, side: THREE.DoubleSide}), true);
   const goudMat = new THREE.MeshStandardMaterial({color: 0xd9a84a, roughness: 0.35, metalness: 0.8, envMap: env});
-  const doomMat = new THREE.MeshStandardMaterial({map: doomTex, roughness: 0.6, metalness: 0.3});
+  // 23 nov (Brian: "maak ALLES van Dr. Doom realistischer, stuk voor stuk"): de toren krijgt diepte in de voegen,
+  // regenstrepen en vlekken; plus nieuwe materialen voor het masker, het bronzen beeld, de poortdeuren en de torenramen.
+  const doomMat = verweer(new THREE.MeshStandardMaterial({map: doomTex, bumpMap: doomTex, bumpScale: 0.6, roughness: 0.72, metalness: 0.22}), {tint: [0.92, 0.9, 1.0], mos: 0.25, onderMos: 0.5, voet: 0, strepen: 1.3, vlek: 0.7});
+  // geborsteld staal met krassen en een beetje roest (het masker van Doom)
+  const maskerDoek = (() => {
+    const c = canvas(512, 512), g = c.getContext('2d');
+    g.fillStyle = '#9a9fa7'; g.fillRect(0, 0, 512, 512);
+    for(let i = 0; i < 9000; i++){ const v = r(); g.fillStyle = v < 0.5 ? `rgba(0,0,0,${r() * 0.1})` : `rgba(255,255,255,${r() * 0.1})`; g.fillRect(r() * 512, r() * 512, 6 + r() * 30, 1); }
+    for(let i = 0; i < 120; i++){ g.strokeStyle = `rgba(235,240,246,${0.1 + r() * 0.25})`; g.lineWidth = 0.6 + r(); const x = r() * 512, y = r() * 512, a = (r() - 0.5) * 2.4, l = 10 + r() * 60; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke(); }
+    for(let i = 0; i < 40; i++){ const x = r() * 512, y = r() * 512, rad = 6 + r() * 26; const q = g.createRadialGradient(x, y, 0, x, y, rad); q.addColorStop(0, `rgba(92,56,30,${0.12 + r() * 0.2})`); q.addColorStop(1, 'rgba(92,56,30,0)'); g.fillStyle = q; g.fillRect(x - rad, y - rad, rad * 2, rad * 2); }
+    return c;
+  })();
+  const maskerMat = new THREE.MeshStandardMaterial({map: tex(maskerDoek), bumpMap: tex(maskerDoek), bumpScale: 0.02, roughness: 0.34, metalness: 0.92, envMap: env, envMapIntensity: 1.0});
+  // brons met groene aanslag (het standbeeld): bruin metaal, turquoise patina in de plooien en langs de regenstrepen
+  const bronsDoek = (() => {
+    const c = canvas(512, 512), g = c.getContext('2d');
+    g.fillStyle = '#5a4026'; g.fillRect(0, 0, 512, 512);
+    for(let i = 0; i < 70; i++){ const x = r() * 512, y = r() * 512, rad = 20 + r() * 90; const q = g.createRadialGradient(x, y, 0, x, y, rad); const t = r(); q.addColorStop(0, t < 0.45 ? `rgba(74,140,120,${0.1 + r() * 0.2})` : `rgba(120,84,44,${0.3 + r() * 0.3})`); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect(x - rad, y - rad, rad * 2, rad * 2); }
+    for(let i = 0; i < 26; i++){ const x = r() * 512, y0 = r() * 400, len = 60 + r() * 260, w = 8 + r() * 30; const q = g.createLinearGradient(0, y0, 0, y0 + len); q.addColorStop(0, `rgba(96,170,148,${0.06 + r() * 0.14})`); q.addColorStop(1, 'rgba(96,170,148,0)'); g.fillStyle = q; g.fillRect(x, y0, w, len); }   // druipstrepen van patina
+    for(let i = 0; i < 16000; i++){ const v = r(); g.fillStyle = v < 0.5 ? `rgba(0,0,0,${r() * 0.16})` : `rgba(220,190,130,${r() * 0.1})`; g.fillRect(r() * 512, r() * 512, 2, 2); }
+    return c;
+  })();
+  const bronsMat = new THREE.MeshStandardMaterial({map: tex(bronsDoek), bumpMap: tex(bronsDoek), bumpScale: 0.04, roughness: 0.52, metalness: 0.7, envMap: env, envMapIntensity: 0.6, side: THREE.DoubleSide});
+  // donker graniet voor de wolven (gehouwen steen, geen metselwerk)
+  const granietDoek = (() => {
+    const c = canvas(512, 512), g = c.getContext('2d');
+    g.fillStyle = '#5f6168'; g.fillRect(0, 0, 512, 512);
+    for(let i = 0; i < 40000; i++){ const v = 30 + r() * 170; g.fillStyle = `rgba(${v},${v},${v + 6},${0.1 + r() * 0.2})`; g.fillRect(r() * 512, r() * 512, 1 + r() * 2.5, 1 + r() * 2.5); }
+    for(let i = 0; i < 14; i++){ g.strokeStyle = `rgba(20,20,24,${0.2 + r() * 0.3})`; g.lineWidth = 0.8 + r(); let x = r() * 512, y = r() * 512; g.beginPath(); g.moveTo(x, y); for(let k = 0; k < 6; k++){ x += (r() - 0.5) * 60; y += (r() - 0.5) * 60; g.lineTo(x, y); } g.stroke(); }
+    return c;
+  })();
+  const granietMat = verweer(new THREE.MeshStandardMaterial({map: tex(granietDoek), bumpMap: tex(granietDoek), bumpScale: 0.05, roughness: 0.9}), {tint: [0.78, 0.8, 0.88], mos: 0.9, onderMos: 0, voet: 0, strepen: 1.2, vlek: 0.6});
+  const oogMat = new THREE.MeshBasicMaterial({color: 0xc6ff7a});                                    // de gloed achter de oogspleten
+  // eiken planken met ijzeren banden en nagels (de poortdeuren)
+  const houtDoek = (() => {
+    const c = canvas(512, 512), g = c.getContext('2d');
+    for(let k = 0; k < 6; k++){ const x = k * 85.4, v = 58 + r() * 26; g.fillStyle = `rgb(${v + 22},${v},${v - 22})`; g.fillRect(x, 0, 85.4, 512); for(let i = 0; i < 46; i++){ g.strokeStyle = `rgba(${20 + r() * 20},${12 + r() * 10},6,${0.12 + r() * 0.28})`; g.lineWidth = 0.6 + r() * 1.6; let xx = x + 4 + r() * 77; g.beginPath(); g.moveTo(xx, 0); for(let y = 0; y <= 512; y += 32){ xx += (r() - 0.5) * 3; g.lineTo(xx, y); } g.stroke(); } g.fillStyle = 'rgba(8,5,2,0.85)'; g.fillRect(x, 0, 3, 512); if(r() < 0.6){ const kx = x + 20 + r() * 45, ky = r() * 512; g.fillStyle = 'rgba(24,14,6,0.7)'; g.beginPath(); g.ellipse(kx, ky, 5 + r() * 5, 8 + r() * 8, 0, 0, Math.PI * 2); g.fill(); } }
+    for(const y of [96, 352]){ const q = g.createLinearGradient(0, y, 0, y + 44); q.addColorStop(0, '#3a3c40'); q.addColorStop(0.5, '#1c1d20'); q.addColorStop(1, '#0c0c0e'); g.fillStyle = q; g.fillRect(0, y, 512, 44); for(let x = 22; x < 512; x += 43){ const n = g.createRadialGradient(x - 2, y + 20, 1, x, y + 22, 8); n.addColorStop(0, '#8a8d93'); n.addColorStop(1, '#101012'); g.fillStyle = n; g.beginPath(); g.arc(x, y + 22, 8, 0, Math.PI * 2); g.fill(); } }
+    return c;
+  })();
+  const houtMat = new THREE.MeshStandardMaterial({map: tex(houtDoek), bumpMap: tex(houtDoek), bumpScale: 0.08, roughness: 0.85});
+  // het gloeiende raam van de Doom-toren: fel geel in het midden, oranje en rood naar de randen, met tralies
+  const torenRaamMat = (() => {
+    const c = canvas(128, 512), g = c.getContext('2d');
+    const q = g.createRadialGradient(64, 300, 10, 64, 280, 300); q.addColorStop(0, '#fff3b0'); q.addColorStop(0.25, '#ffb030'); q.addColorStop(0.6, '#ff3a10'); q.addColorStop(1, '#5a0600'); g.fillStyle = q; g.fillRect(0, 0, 128, 512);
+    g.fillStyle = 'rgba(10,4,4,0.9)'; g.fillRect(60, 0, 8, 512); for(const y of [130, 260, 390]) g.fillRect(0, y, 128, 7);
+    const t = new THREE.CanvasTexture(c); return new THREE.MeshBasicMaterial({map: t, fog: false});
+  })();
+  // het koperen naambord op de sokkel van het beeld
+  const plaatMat = (() => {
+    const c = canvas(1024, 320), g = c.getContext('2d');
+    const q = g.createLinearGradient(0, 0, 0, 320); q.addColorStop(0, '#8a6a34'); q.addColorStop(0.5, '#5e4520'); q.addColorStop(1, '#3d2b12'); g.fillStyle = q; g.fillRect(0, 0, 1024, 320);
+    for(let i = 0; i < 9000; i++){ g.fillStyle = r() < 0.5 ? `rgba(0,0,0,${r() * 0.2})` : `rgba(120,200,170,${r() * 0.12})`; g.fillRect(r() * 1024, r() * 320, 3, 2); }
+    g.strokeStyle = '#d6b46a'; g.lineWidth = 8; g.strokeRect(18, 18, 988, 284); g.lineWidth = 2; g.strokeRect(32, 32, 960, 256);
+    g.textAlign = 'center'; g.fillStyle = 'rgba(0,0,0,0.6)'; g.font = '900 96px Georgia, serif'; g.fillText('VICTOR VON DOOM', 516, 156); g.fillStyle = '#e8cf8a'; g.fillText('VICTOR VON DOOM', 512, 150);
+    g.font = '700 46px Georgia, serif'; g.fillStyle = '#d6b46a'; g.fillText('HEERSER VAN LATVERIA', 512, 236);
+    for(const [x, y] of [[52, 52], [972, 52], [52, 268], [972, 268]]){ const n = g.createRadialGradient(x - 3, y - 3, 1, x, y, 12); n.addColorStop(0, '#f6e6b0'); n.addColorStop(1, '#3d2b12'); g.fillStyle = n; g.beginPath(); g.arc(x, y, 12, 0, Math.PI * 2); g.fill(); }
+    const t = new THREE.CanvasTexture(c); t.anisotropy = 8; return new THREE.MeshStandardMaterial({map: t, roughness: 0.5, metalness: 0.6, envMap: env, envMapIntensity: 0.4});
+  })();
   const gloeiMat = new THREE.MeshBasicMaterial({color: 0xff2a10});
   const stamMat = new THREE.MeshStandardMaterial({color: 0x4a3324, roughness: 0.95});
   const denMat = new THREE.MeshStandardMaterial({color: 0x1f3f26, roughness: 0.95});
@@ -3528,7 +3586,7 @@ function updateStad(dt, t){
   })();
   const haagMat = new THREE.MeshStandardMaterial({map: tex(haagDoek), bumpMap: tex(haagDoek), bumpScale: 0.1, roughness: 0.95});
 
-  const bak = {steen: [], leien: [], koper: [], donker: [], raam: [], banier: [], vlag: [], goud: [], doom: [], gloei: [], stam: [], den: [], rood: [], haag: [], water: [], rots: [], kei: [], vlam: [], staal: [], roodDonker: [], loofRood: [], loofGroen: [], naald: [], schors: [], spriet: [], tuinGras: [], bosgrond: [], steenBinnen: [], steenBinnen2: [], tapijt: [], marmer: [], kristal: [], glas: [], straal: [], binDonker: [], binStam: [], binKoper: [], binStaal: [], binBanier: [], binGoud: []};
+  const bak = {steen: [], leien: [], koper: [], donker: [], raam: [], banier: [], vlag: [], masker: [], graniet: [], brons: [], oog: [], hout: [], torenRaam: [], plaat: [], goud: [], doom: [], gloei: [], stam: [], den: [], rood: [], haag: [], water: [], rots: [], kei: [], vlam: [], staal: [], roodDonker: [], loofRood: [], loofGroen: [], naald: [], schors: [], spriet: [], tuinGras: [], bosgrond: [], steenBinnen: [], steenBinnen2: [], tapijt: [], marmer: [], kristal: [], glas: [], straal: [], binDonker: [], binStam: [], binKoper: [], binStaal: [], binBanier: [], binGoud: []};
   const G = new THREE.Group(); G.position.set(C.x, Y, C.z);
   KASTEEL_ANIM.groep = G;
 
@@ -3573,8 +3631,9 @@ function updateStad(dt, t){
     doos(bak.donker, 0.12, 0.5, 0.12, x + sx * 0.12, y, z + cx * 0.12, ry, 1);
     const st = new THREE.CylinderGeometry(0.05, 0.07, 0.8, 6); st.rotateX(-0.5); st.rotateY(ry); st.translate(x + sx * 0.3, y + 0.55, z + cx * 0.3); bak.stam.push(st);
     if(binnenModus){ vuur(x + sx * 0.46, y + 0.98, z + cx * 0.46, 0.62); LICHTEN.push([x + sx * 0.46, y + 1.05, z + cx * 0.46, 1.0, 0.72, 0.42, 4.2, 1.1]); return; }
-    const v = new THREE.SphereGeometry(0.17, 7, 6); v.scale(1, 1.6, 1); v.translate(x + sx * 0.46, y + 1.05, z + cx * 0.46); bak.vlam.push(v);
-    const gl = new THREE.SphereGeometry(0.09, 6, 5); gl.translate(x + sx * 0.46, y + 1.25, z + cx * 0.46); bak.gloei.push(gl);
+    // 23 nov: buiten geen oranje ei meer, maar een ijzeren korfje met dezelfde dansende vlam als binnen
+    const korf = new THREE.CylinderGeometry(0.16, 0.09, 0.2, 7, 1, true); korf.translate(x + sx * 0.46, y + 0.95, z + cx * 0.46); bak.donker.push(korf.toNonIndexed());
+    vuur(x + sx * 0.46, y + 0.98, z + cx * 0.46, 0.85);
   }
   // 🔥 echte vlam (binnen): geen oranje bol meer, maar een dansend vlam-plaatje dat altijd naar je toe draait. (x, y, z) = de voet
   // van de vlam, maat = de hoogte in meters. Alle vlammen samen worden helemaal onderaan één wolk punten (zie VLAMMEN daar).
@@ -3584,19 +3643,76 @@ function updateStad(dt, t){
   function ton(x, z, y0){ cil(bak.stam, 0.5, 0.42, 1.1, x, y0, z, 10, 1); for(const yy of [0.2, 0.85]){ const ring = new THREE.TorusGeometry(0.5, 0.04, 5, 14); ring.rotateX(Math.PI / 2); ring.translate(x, y0 + yy, z); bak.donker.push(ring); } }
   function kist(x, z, y0, ry = 0){ doos(bak.stam, 1.2, 0.8, 1.0, x, y0, z, ry, 1); doos(bak.donker, 1.26, 0.06, 1.06, x, y0 + 0.37, z, ry, 1); doos(bak.donker, 1.26, 0.06, 1.06, x, y0 + 0.74, z, ry, 1); }
   // ── het Doom-beeld in de voorhof: sokkel, lange mantel met capuchon, staalkleurig masker, de armen over elkaar ──
+  // ── STUK 1: HET MASKER VAN DOOM IN 3D ──
+  // Eén masker dat overal terugkomt (beeld, troon, poort). Een bol wordt bijgekneed tot een gezicht van staal:
+  // smalle kin, vlakke achterkant, een richel boven de ogen en jukbeenderen. Daarop: schuine oogspleten met een
+  // groene gloed erachter, wenkbrauwplaten, een neusplaat, het mondrooster met spijlen, een naad over het voorhoofd
+  // en klinknagels. (x, y, z) = het midden, ry = kijkrichting (0 = +z), s = maat, schil = lijst voor het staal.
+  function kneed(X, Y, Z){
+    X *= 0.80 * (Y < 0 ? 1 + Y * 0.40 : 1 - Y * Y * 0.14);
+    Z = Z > 0 ? Z * 0.80 : Z * 0.55;
+    if(Z > 0){ Z += Math.exp(-Math.pow((Y - 0.30) / 0.085, 2)) * 0.075; Z += Math.exp(-Math.pow((Y + 0.06) / 0.2, 2)) * Math.exp(-Math.pow((Math.abs(X) - 0.46) / 0.2, 2)) * 0.06; if(Y < -0.75) Z += 0.05; }
+    return [X, Y * 1.18, Z];
+  }
+  const opSchil = (u, Yn) => { const rad = Math.sqrt(Math.max(0, 1 - Yn * Yn)); return kneed(Math.sin(u) * rad, Yn, Math.cos(u) * rad); };   // punt op het masker
+  function masker3D(x, y, z, ry, s, schil = bak.masker, kap = null){
+    const zet = (g, lijst) => { g.scale(s, s, s); g.rotateY(ry); g.translate(x, y, z); lijst.push(g.index ? g.toNonIndexed() : g); };
+    const sch = new THREE.SphereGeometry(1, 28, 22); { const P = sch.attributes.position; for(let i = 0; i < P.count; i++){ const q = kneed(P.getX(i), P.getY(i), P.getZ(i)); P.setXYZ(i, q[0], q[1], q[2]); } sch.computeVertexNormals(); }
+    zet(sch, schil);
+    for(const sx of [-1, 1]){
+      const gat = new THREE.BoxGeometry(0.42, 0.16, 0.16); gat.rotateZ(-sx * 0.24); gat.translate(sx * 0.31, 0.16, 0.705); zet(gat, bak.donker);                 // oogspleet
+      const oog = new THREE.SphereGeometry(0.036, 8, 6); oog.translate(sx * 0.29, 0.155, 0.758); zet(oog, bak.oog);                                             // het oog erachter
+      const brauw = new THREE.BoxGeometry(0.46, 0.075, 0.14); brauw.rotateZ(-sx * 0.27); brauw.translate(sx * 0.31, 0.31, 0.75); zet(brauw, schil);             // wenkbrauwplaat
+      const wang = new THREE.BoxGeometry(0.05, 0.62, 0.05); wang.rotateZ(sx * 0.42); wang.rotateY(sx * 0.5); wang.translate(sx * 0.44, -0.30, 0.60); zet(wang, bak.donker);   // naad van de wangplaat
+    }
+    const neus = new THREE.ConeGeometry(0.15, 0.56, 4); neus.rotateY(Math.PI / 4); neus.scale(1, 1, 0.95); neus.rotateX(-0.2); neus.translate(0, -0.06, 0.80); zet(neus, schil);
+    const mond = new THREE.BoxGeometry(0.58, 0.23, 0.12); mond.translate(0, -0.53, 0.672); zet(mond, bak.donker);
+    for(let k = -3; k <= 3; k++){ const sp = new THREE.BoxGeometry(0.036, 0.22, 0.05); sp.translate(k * 0.078, -0.53, 0.722); zet(sp, schil); }
+    { const dw = new THREE.BoxGeometry(0.56, 0.035, 0.05); dw.translate(0, -0.53, 0.727); zet(dw, schil); }
+    // naad over het voorhoofd + klinknagels erop, en klinknagels langs de kaak
+    for(let k = 0; k <= 16; k++){ const u = (k / 16 - 0.5) * 2.5, q = opSchil(u, 0.44); if(k < 16){ const q2 = opSchil(((k + 1) / 16 - 0.5) * 2.5, 0.44); const L = Math.hypot(q2[0] - q[0], q2[2] - q[2]); const st = new THREE.BoxGeometry(L * 1.08, 0.03, 0.03); st.rotateY(-Math.atan2(q2[2] - q[2], q2[0] - q[0])); st.translate((q[0] + q2[0]) / 2 * 1.005, q[1], (q[2] + q2[2]) / 2 * 1.005); zet(st, bak.donker); } if(k % 2 === 0){ const n = new THREE.SphereGeometry(0.034, 6, 5); n.translate(q[0] * 1.01, q[1] + 0.07, q[2] * 1.01); zet(n, schil); } }
+    for(const sx of [-1, 1]) for(let k = 0; k < 6; k++){ const q = opSchil(sx * 1.25, 0.1 - k * 0.15); const n = new THREE.SphereGeometry(0.034, 6, 5); n.translate(q[0] * 1.01, q[1], q[2] * 1.01); zet(n, schil); }
+    if(kap){ const k = new THREE.SphereGeometry(1.16, 20, 14); k.scale(1.02, 1.3, 0.82); k.translate(0, 0.06, -0.3); zet(k, kap); const zoom = new THREE.TorusGeometry(0.93, 0.07, 6, 22); zoom.scale(1, 1.36, 1); zoom.translate(0, 0.06, 0.3); zet(zoom, kap); }
+  }
+  // ── STUK 2: HET STANDBEELD VAN DOOM ──
+  // Was: een groene kegel met een grijze bol erop. Nu een bronzen beeld met groene aanslag op een stenen sokkel
+  // met naambord: laarzen, geplooide tuniek, riem met gesp, harnas, schouderstukken, een arm met gebalde vuist
+  // omhoog en een hand op de riem, een lange mantel met plooien tot op de sokkel, de kap en het stalen masker.
   function doomBeeld(x, z, y0){
-    doos(bak.steen, 4.4, 1.0, 4.4, x, y0, z, 0, 2); doos(bak.steen, 3.2, 1.6, 3.2, x, y0 + 1.0, z, 0, 2);
-    const yb = y0 + 2.6;
-    const mantel = new THREE.CylinderGeometry(1.0, 1.9, 5.6, 14); mantel.translate(x, yb + 2.8, z); bak.haag.push(mantel);        // groene mantel
-    const schouders = new THREE.CylinderGeometry(1.35, 1.0, 0.9, 14); schouders.translate(x, yb + 5.6, z); bak.haag.push(schouders);
-    const kap = new THREE.SphereGeometry(0.9, 12, 9, 0, Math.PI * 2, 0, Math.PI * 0.62); kap.translate(x, yb + 6.0, z); bak.haag.push(kap);  // capuchon
-    const kop = new THREE.SphereGeometry(0.62, 12, 9); kop.translate(x, yb + 6.0, z); bak.staal.push(kop);                                // masker
-    doos(bak.donker, 0.5, 0.12, 0.1, x - 0.18, yb + 6.1, z + 0.6, 0, 1); doos(bak.donker, 0.5, 0.12, 0.1, x + 0.18, yb + 6.1, z + 0.6, 0, 1);   // oogspleten (voorkant = +z)
-    doos(bak.donker, 0.5, 0.3, 0.1, x, yb + 5.7, z + 0.62, 0, 1);
-    doos(bak.staal, 2.2, 0.55, 0.9, x, yb + 4.3, z + 0.7, 0, 1);                                                                           // armen over elkaar (ijzeren handschoenen)
-    doos(bak.staal, 0.5, 0.5, 0.5, x - 0.9, yb + 4.35, z + 1.0, 0, 1); doos(bak.staal, 0.5, 0.5, 0.5, x + 0.9, yb + 4.35, z + 1.0, 0, 1);
-    for(const s of [-1, 1]) fakkel(x + s * 2.6, y0 + 1.2, z + 2.0, 0);
-    bots(x - 2.2, x + 2.2, z - 2.2, z + 2.2, y0 - 1, y0 + 2.6);
+    doos(bak.steen, 5.2, 0.6, 5.2, x, y0, z, 0, 2); doos(bak.steen, 4.4, 0.5, 4.4, x, y0 + 0.6, z, 0, 2); doos(bak.steen, 3.5, 1.9, 3.5, x, y0 + 1.1, z, 0, 2); doos(bak.steen, 3.9, 0.3, 3.9, x, y0 + 3.0, z, 0, 2);
+    { const pl = new THREE.PlaneGeometry(2.9, 0.9); pl.translate(x, y0 + 2.05, z + 1.76); bak.plaat.push(pl); }
+    const yb = y0 + 3.3, B = bak.brons;
+    const voeg = (g) => { g.translate(x, yb, z); B.push(g.index ? g.toNonIndexed() : g); };
+    const lid = (p0, p1, r0, r1, seg = 10) => { const d = new THREE.Vector3(p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]), L = d.length(); const g = new THREE.CylinderGeometry(r1, r0, L, seg); g.applyMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()))); g.translate((p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2, (p0[2] + p1[2]) / 2); voeg(g); };
+    const bol = (px, py, pz, rr, sx = 1, sy = 1, sz = 1) => { const g = new THREE.SphereGeometry(rr, 12, 9); g.scale(sx, sy, sz); g.translate(px, py, pz); voeg(g); };
+    for(const sx of [-1, 1]){
+      { const voet = new THREE.BoxGeometry(0.62, 0.32, 1.15); voet.translate(sx * 0.52, 0.16, 0.28); voeg(voet); }
+      lid([sx * 0.52, 0.2, 0.05], [sx * 0.5, 1.55, 0.02], 0.36, 0.33); bol(sx * 0.5, 1.6, 0.06, 0.4, 1, 0.9, 1.05);                      // laars en kniestuk
+      { const kraag = new THREE.CylinderGeometry(0.44, 0.38, 0.22, 10); kraag.translate(sx * 0.5, 1.25, 0.02); voeg(kraag); }
+      lid([sx * 0.5, 1.6, 0.03], [sx * 0.46, 2.6, 0], 0.4, 0.46);
+    }
+    // tuniek met plooien (de straal golft rond en waaiert naar onderen uit)
+    { const g = new THREE.CylinderGeometry(1.0, 1.42, 2.1, 36, 5, true), P = g.attributes.position; for(let i = 0; i < P.count; i++){ const px = P.getX(i), py = P.getY(i), pz = P.getZ(i), a = Math.atan2(pz, px), f = 1 + 0.085 * Math.sin(a * 13) * (0.5 - py / 2.1); P.setXYZ(i, px * f, py, pz * f); } g.computeVertexNormals(); g.translate(0, 2.95, 0); voeg(g); }
+    { const riem = new THREE.TorusGeometry(1.02, 0.11, 7, 26); riem.rotateX(Math.PI / 2); riem.translate(0, 3.95, 0); voeg(riem); bol(0, 3.95, 1.05, 0.26, 1, 1, 0.45); const hol = new THREE.BoxGeometry(0.42, 0.75, 0.3); hol.translate(1.02, 3.55, 0.25); voeg(hol); }
+    bol(0, 4.95, 0.02, 0.92, 1.05, 1.32, 0.8);                                                                                           // het harnas
+    { const borst = new THREE.BoxGeometry(1.1, 0.9, 0.2); borst.translate(0, 5.05, 0.68); voeg(borst); const rug = new THREE.BoxGeometry(0.06, 0.9, 0.24); rug.translate(0, 5.05, 0.7); voeg(rug); }   // borstplaat met middennaad
+    for(const sx of [-1, 1]){ bol(sx * 1.14, 5.6, 0, 0.5, 1.15, 0.78, 1.05); bol(sx * 0.5, 5.58, 0.74, 0.2, 1, 1, 0.5); }   // schouderstukken + mantelspelden
+    lid([-0.5, 5.58, 0.8], [0.5, 5.58, 0.8], 0.04, 0.04, 6);                                                                             // het koord van de mantel
+    // rechterarm: vuist omhoog
+    lid([1.25, 5.5, 0], [1.6, 4.7, 0.75], 0.36, 0.32); bol(1.6, 4.7, 0.75, 0.36); lid([1.6, 4.7, 0.75], [1.25, 5.65, 1.55], 0.4, 0.3); lid([1.52, 4.95, 0.95], [1.42, 5.25, 1.2], 0.46, 0.4);
+    bol(1.2, 5.85, 1.68, 0.36, 1, 1.05, 1); for(let k = 0; k < 4; k++){ const v = new THREE.BoxGeometry(0.15, 0.2, 0.42); v.translate(1.0 + k * 0.14, 6.02, 1.85); voeg(v); }
+    // linkerarm: hand op de riem
+    lid([-1.25, 5.5, 0], [-1.7, 4.55, 0.1], 0.36, 0.32); bol(-1.7, 4.55, 0.1, 0.36); lid([-1.7, 4.55, 0.1], [-1.12, 4.0, 0.62], 0.4, 0.3); lid([-1.56, 4.4, 0.24], [-1.4, 4.25, 0.38], 0.46, 0.4); bol(-1.05, 3.95, 0.7, 0.33);
+    lid([0, 5.9, 0], [0, 6.3, 0.02], 0.34, 0.3);                                                                                          // nek
+    { const kraag = new THREE.TorusGeometry(0.62, 0.16, 7, 20); kraag.rotateX(Math.PI / 2); kraag.translate(0, 5.98, -0.05); voeg(kraag); }
+    // de mantel: van de schouders tot op de sokkel, om de rug heen, met diepe plooien
+    { const NU = 26, NV = 14, pos = [], uvs = [], idx = [];
+      for(let j = 0; j <= NV; j++) for(let i = 0; i <= NU; i++){ const u = i / NU, v = j / NV, a = Math.PI + (u - 0.5) * 3.9, rad = 1.22 + v * 1.05 + Math.sin(u * Math.PI * 9) * 0.13 * (0.25 + v) + (1 - Math.sin(u * Math.PI)) * 0.25 * v; pos.push(Math.sin(a) * rad * 1.05, 5.8 - v * 5.75, Math.cos(a) * rad * 0.9 - 0.1 * v); uvs.push(u * 4, v * 4); }
+      for(let j = 0; j < NV; j++) for(let i = 0; i < NU; i++){ const p = j * (NU + 1) + i, q = p + NU + 1; idx.push(p, q, p + 1, p + 1, q, q + 1); }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2)); g.setIndex(idx); g.computeVertexNormals(); voeg(g); }
+    masker3D(x, yb + 6.95, z + 0.06, 0, 0.62, bak.masker, B);
+    for(const s of [-1, 1]) fakkel(x + s * 2.75, y0 + 1.2, z + 2.2, 0);
+    bots(x - 2.6, x + 2.6, z - 2.6, z + 2.6, y0 - 1, y0 + 3.3);
   }
   // ── koperen ribben over een kegeldak (8 stuks, van de rand naar de top) ──
   function dakRibben(x, z, rr, dakH, y0, n = 8){
@@ -3821,8 +3937,32 @@ function updateStad(dt, t){
   // ── poortgebouw: twee platte torens, poort ertussen, Doom-banier erboven ──
   platteToren(XV, -9.5, 5.5, 18); platteToren(XV, 9.5, 5.5, 18);
   doos(bak.steen, DIK + 2, 5, 8, XV, MH - 2, 0);                                   // de balk boven de poort
-  doos(bak.donker, DIK + 0.2, 7, 8, XV, 0, 0, 0, 1);                               // donkere doorgang
-  for(let k = -2; k <= 2; k++) doos(bak.donker, 0.12, 6.4, 0.12, XV + DIK / 2 + 0.6, 0.6, k * 1.4, 0, 1);   // valhek
+  // 23 nov (stuk 4): DE POORT. Was een zwart vlak met vijf streepjes. Nu een echte doorgang waar je doorheen kijkt:
+  // aan de voor- en achterkant een stenen spitsboog, daartussen het opgetrokken valhek van ijzer (met punten),
+  // twee eiken deuren met ijzerbeslag die naar binnen openstaan, en het masker van Doom als sluitsteen.
+  for(const kant of [1, -1]){
+    const vorm = new THREE.Shape(); vorm.moveTo(-4, 0); vorm.lineTo(4, 0); vorm.lineTo(4, 7); vorm.lineTo(-4, 7); vorm.closePath();
+    const gat = new THREE.Path(); gat.moveTo(-3.2, 0); gat.lineTo(-3.2, 4.2); gat.quadraticCurveTo(-3.0, 6.0, 0, 6.6); gat.quadraticCurveTo(3.0, 6.0, 3.2, 4.2); gat.lineTo(3.2, 0); gat.closePath(); vorm.holes.push(gat);
+    const boog = new THREE.ExtrudeGeometry(vorm, {depth: 0.7, bevelEnabled: false, curveSegments: 10}); { const uv = boog.attributes.uv; for(let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / 4, uv.getY(i) / 4); }
+    boog.rotateY(Math.PI / 2); boog.translate(kant > 0 ? XV + DIK / 2 : XV - DIK / 2 - 0.7, 0, 0); bak.steen.push(boog);
+    const x0 = kant > 0 ? XV + DIK / 2 : XV - DIK / 2 - 0.7; for(const sz of [-1, 1]) bots(x0, x0 + 0.7, sz * 3.2, sz * 4, -1, 7);
+  }
+  doos(bak.donker, DIK + 0.1, 0.3, 8, XV, 6.72, 0, 0, 1);                           // het donkere gewelf van de doorgang
+  // het valhek: opgetrokken, de punten hangen boven je hoofd
+  { const hx = XV + 0.25;
+    for(let k = -5; k <= 5; k++){ doos(bak.donker, 0.1, 2.5, 0.1, hx, 4.45, k * 0.6, 0, 1); const pt = new THREE.ConeGeometry(0.075, 0.34, 4); pt.rotateX(Math.PI); pt.translate(hx, 4.3, k * 0.6); bak.donker.push(pt); }
+    for(const yy of [4.75, 5.55, 6.35]) doos(bak.donker, 0.08, 0.1, 6.5, hx, yy, 0, 0, 1);
+    for(const sz of [-1, 1]) doos(bak.donker, 0.2, 7, 0.14, hx, 0, sz * 3.3, 0, 1);                                                          // de geleiders in de muur
+  }
+  // de deuren: staan naar binnen open tegen de zijkanten, met scharnieren en een trekring
+  for(const sz of [-1, 1]){
+    const dx = XV - DIK / 2 - 0.75 - 1.6, dz = sz * 3.38;
+    doos(bak.hout, 3.2, 6.0, 0.24, dx, 0.05, dz, 0, 3.2);
+    for(const yy of [1.2, 4.6]){ doos(bak.donker, 1.5, 0.16, 0.3, dx + 0.9, yy, dz, 0, 1); }                                                 // scharnierbanden
+    const ring = new THREE.TorusGeometry(0.2, 0.035, 6, 14); ring.translate(dx - 1.1, 2.9, dz - sz * 0.16); bak.donker.push(ring);
+    bots(dx - 1.6, dx + 1.6, dz - 0.14, dz + 0.14, -1, 6.05);
+  }
+  masker3D(XV + DIK / 2 + 0.78, 7.75, 0, Math.PI / 2, 0.62);                         // sluitsteen: het masker boven de poort
   bots(XV - 2.3, XV + 2.3, -4, 4, MH - 2, MH + 3);
   banier(XV + DIK / 2 + 1.4, 11.5, 0, Math.PI / 2, 4.5);                           // groot Doom-doek boven de poort
   banier(XV + 5.5 + 0.4, 10, -9.5, Math.PI / 2, 6); banier(XV + 5.5 + 0.4, 10, 9.5, Math.PI / 2, 6);   // 23 nov: 1 m hoger, de fakkel stak door de zwaluwstaart
@@ -3928,7 +4068,10 @@ function updateStad(dt, t){
     for(const sz of [-1, 1]) doos(bak.staal, 1.3, 0.25, 0.25, tx - 0.4, vloerY + 1.75, kz + sz * 0.9, 0, 1);   // armleuningen
     { const punt = new THREE.ConeGeometry(0.5, 1.2, 4); punt.rotateY(Math.PI / 4); punt.translate(tx - 1.1, vloerY + 5.6, kz); bak.staal.push(punt); }
     // Dooms masker in goud op de rugleuning + twee schedels op de armleuningen
-    { const m = new THREE.SphereGeometry(0.42, 12, 9); m.scale(0.6, 1.15, 1); m.translate(tx - 0.9, vloerY + 3.9, kz); bak.goud.push(m); doos(bak.donker, 0.2, 0.08, 0.22, tx - 0.62, vloerY + 4.02, kz - 0.17, 0, 1); doos(bak.donker, 0.2, 0.08, 0.22, tx - 0.62, vloerY + 4.02, kz + 0.17, 0, 1); doos(bak.donker, 0.2, 0.2, 0.3, tx - 0.62, vloerY + 3.6, kz, 0, 1); }
+    // 23 nov (stuk 3): het echte masker in goud op de rugleuning, een rood kussen op de zitting en tegen de rug
+    masker3D(tx - 0.86, vloerY + 3.95, kz, Math.PI / 2, 0.44, bak.goud);
+    doos(bak.roodDonker, 1.25, 0.2, 1.4, tx - 0.35, vloerY + 1.7, kz, 0, 1); doos(bak.roodDonker, 0.12, 1.5, 1.4, tx - 0.92, vloerY + 1.9, kz, 0, 1);
+    for(const sz of [-1, 1]){ doos(bak.staal, 0.36, 5.0, 0.3, tx - 1.1, vloerY + 0.8, kz + sz * 1.05, 0, 1); const kn = new THREE.SphereGeometry(0.16, 8, 6); kn.translate(tx + 0.25, vloerY + 1.9, kz + sz * 0.9); bak.goud.push(kn); }
     for(const sz of [-1, 1]){ const sch = new THREE.SphereGeometry(0.2, 10, 8); sch.translate(tx + 0.25, vloerY + 2.05, kz + sz * 0.9); bak.marmer.push(sch); }
     // kandelaars naast de treden en twee kettingen met lampen aan het plafond boven de troon
     for(const sz of [-1, 1]){ cil(bak.koper, 0.18, 0.12, 1.6, tx + 2.0, vloerY + 0.4, kz + sz * 3.0, 8, 1); for(let k = 0; k < 3; k++){ const a = k / 3 * Math.PI * 2; cil(bak.koper, 0.04, 0.04, 0.35, tx + 2.0 + Math.cos(a) * 0.25, vloerY + 2.0, kz + sz * 3.0 + Math.sin(a) * 0.25, 5, 1); vuur(tx + 2.0 + Math.cos(a) * 0.25, vloerY + 2.36, kz + sz * 3.0 + Math.sin(a) * 0.25, 0.3); } LICHTEN.push([tx + 2.0, vloerY + 2.4, kz + sz * 3.0, 1.0, 0.75, 0.45, 3.2, 0.8]); }
@@ -4147,27 +4290,76 @@ function updateStad(dt, t){
     const n1 = 5; for(let k = 0; k < n1; k++) stuk(xStart + (xRand - xStart) * k / n1, xStart + (xRand - xStart) * (k + 1) / n1, 0, 0, false);
     const n2 = 30; for(let k = 0; k < n2; k++){ const t0 = k / n2, t1 = (k + 1) / n2; stuk(xRand + (xEind - xRand) * t0, xRand + (xEind - xRand) * t1, yEind * t0, yEind * t1, k % 3 === 2 && k < n2 - 1, k % 3 === 2); }   // ≤ 0,5 m per stuk (loopregel)
     // twee sokkels met "wolven" (ruwe beelden) bij het begin van de brug op het strand
-    for(const sgn of [-1, 1]){ const sx = xEind + 1.5, sz = sgn * 6.4; doos(bak.steen, 3, 2.2, 3, sx, yEind - 0.6, sz, 0, 1.5); const lijf = new THREE.BoxGeometry(2.6, 1.3, 1.2); lijf.translate(sx, yEind + 2.3, sz); bak.steen.push(lijf); const kop = new THREE.BoxGeometry(1.1, 0.9, 0.9); kop.translate(sx - 1.6, yEind + 3.0, sz); bak.steen.push(kop); for(const o of [-0.25, 0.25]) doos(bak.gloei, 0.12, 0.12, 0.12, sx - 2.16, yEind + 3.05, sz + o, 0, 1); bots(sx - 1.5, sx + 1.5, sz - 1.5, sz + 1.5, yEind - 1.5, yEind + 3.6); }
+    // 23 nov (stuk 5): echte wolven. Waren twee dozen op een blok; nu zittende wolven van steen die naar het strand kijken:
+    // achterlijf, borst, voorpoten met klauwen, nek met manen, kop met snuit, open bek met tanden, oren, staart, gloeiende ogen.
+    for(const sgn of [-1, 1]){
+      const sx = xEind + 1.5, sz = sgn * 6.4, wy = yEind + 1.9, W = 1.25;
+      doos(bak.steen, 3.6, 0.5, 3.4, sx, yEind - 0.6, sz, 0, 1.5); doos(bak.steen, 3.0, 1.7, 2.8, sx, yEind - 0.1, sz, 0, 1.5); doos(bak.steen, 3.3, 0.3, 3.1, sx, yEind + 1.6, sz, 0, 1.5);
+      const zet = (g, lijst = bak.graniet) => { g.scale(W, W, W); g.translate(sx - 0.2, wy, sz); lijst.push(g.index ? g.toNonIndexed() : g); };
+      const bol = (px, py, pz, rr, a = 1, b = 1, c = 1, lijst) => { const g = new THREE.SphereGeometry(rr, 12, 9); g.scale(a, b, c); g.translate(px, py, pz); zet(g, lijst); };
+      const staaf = (p0, p1, r0, r1) => { const d = new THREE.Vector3(p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]), L = d.length(); const g = new THREE.CylinderGeometry(r1, r0, L, 9); g.applyMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()))); g.translate((p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2, (p0[2] + p1[2]) / 2); zet(g); };
+      bol(-0.45, 0.62, 0, 0.72, 1.15, 0.9, 1.05);                                                   // achterlijf
+      for(const k of [-1, 1]){ bol(-0.25, 0.42, k * 0.52, 0.42, 1.2, 1.0, 0.6); bol(0.2, 0.12, k * 0.56, 0.2, 1.5, 0.6, 0.8); }   // achterpoten
+      bol(0.25, 1.25, 0, 0.6, 0.95, 1.45, 0.9);                                                     // borst
+      for(const k of [-1, 1]){ staaf([0.55, 1.2, k * 0.3], [0.72, 0.1, k * 0.3], 0.19, 0.15); bol(0.86, 0.1, k * 0.3, 0.19, 1.5, 0.6, 0.9); for(let c = -1; c <= 1; c++){ const kl = new THREE.ConeGeometry(0.035, 0.14, 4); kl.rotateZ(-Math.PI / 2); kl.translate(1.14, 0.06, k * 0.3 + c * 0.09); zet(kl); } }
+      staaf([0.3, 1.75, 0], [0.58, 2.4, 0], 0.46, 0.34);                                            // nek
+      for(let k = 0; k < 6; k++){ const m = new THREE.ConeGeometry(0.12, 0.42, 4); m.rotateZ(0.9); m.translate(0.08 + k * 0.07, 1.55 + k * 0.17, 0); zet(m); }   // manen
+      bol(0.7, 2.62, 0, 0.42, 1.15, 0.92, 0.95);                                                    // kop
+      staaf([0.95, 2.62, 0], [1.6, 2.5, 0], 0.27, 0.15);                                            // snuit
+      { const kaak = new THREE.BoxGeometry(0.6, 0.09, 0.26); kaak.rotateZ(-0.42); kaak.translate(1.22, 2.28, 0); zet(kaak); }
+      for(let k = 0; k < 4; k++) for(const zz of [-0.09, 0.09]){ const t = new THREE.ConeGeometry(0.03, 0.13, 4); t.rotateX(Math.PI); t.translate(1.12 + k * 0.13, 2.44 - k * 0.012, zz); zet(t); }
+      bol(1.62, 2.52, 0, 0.075, 1, 1, 1, bak.donker);                                               // neus
+      for(const k of [-1, 1]){ const oor = new THREE.ConeGeometry(0.15, 0.46, 4); oor.rotateZ(0.25); oor.translate(0.52, 3.08, k * 0.24); zet(oor); bol(1.0, 2.78, k * 0.2, 0.055, 1, 1, 1, bak.gloei); const br = new THREE.BoxGeometry(0.26, 0.05, 0.1); br.rotateZ(-0.3); br.rotateY(k * 0.3); br.translate(0.98, 2.87, k * 0.2); zet(br); }
+      staaf([-1.0, 0.3, 0.2], [-1.65, 0.16, 0.75], 0.2, 0.07);                                      // staart
+      bots(sx - 1.8, sx + 1.8, sz - 1.7, sz + 1.7, yEind - 1.5, yEind + 5.4);
+    }
   }
 
   // ════════ DE DOOM-TOREN in zee (decor) ════════
   {
     const T = DOOMTOREN, tx = T.x - C.x, tz = T.z - C.z, ty = T.h - Y;
-    cil(bak.doom, 18, 15, 120, tx, ty, tz, 8, 12);
-    cil(bak.doom, 17, 19, 10, tx, ty + 118, tz, 8, 12);                      // de brede kroon
-    for(let v = 0; v < 6; v++) for(let k = 0; k < 8; k++){ const a = (k + 0.5) / 8 * Math.PI * 2, rr = 18 - v * 0.45; doos(bak.gloei, 1.6, 5, 0.6, tx + Math.cos(a) * rr, ty + 14 + v * 17, tz + Math.sin(a) * rr, -a + Math.PI / 2, 1); }
-    for(let k = 0; k < 8; k++){ const a = k / 8 * Math.PI * 2; doos(bak.doom, 3, 12, 3, tx + Math.cos(a) * 18.5, ty + 126, tz + Math.sin(a) * 18.5, -a, 3); }
-    const vuur = new THREE.CylinderGeometry(12, 14, 3, 8); vuur.translate(tx, ty + 129, tz); bak.gloei.push(vuur);
+    // 23 nov (stuk 6): DE DOOM-TOREN. Was een zwarte koker met rode blokjes. Nu een donkere vesting: een rotsvoet,
+    // een achtkantige schacht die naar boven smaller wordt, getrapte steunberen op de acht hoeken, dikke banden,
+    // hoge spitsboogramen waar het vuur achter gloeit, een uitkragende bovenbouw met kantelen en stekels, en
+    // bovenop een vuurschaal met een vlam van tientallen meters.
+    const R8 = Math.cos(Math.PI / 8);                                                 // van hoek naar het midden van een vlak
+    cil(bak.doom, 18, 14.5, 96, tx, ty, tz, 8, 12, 6);
+    cil(bak.doom, 20.5, 18.4, 7, tx, ty - 1, tz, 8, 12);                              // de voet
+    for(const [yy, rr] of [[30, 17.6], [62, 16.3]]) cil(bak.doom, rr + 0.5, rr + 0.5, 1.6, tx, ty + yy, tz, 8, 12);
+    cil(bak.doom, 14.5, 17.5, 5, tx, ty + 96, tz, 8, 12);                             // de kraag onder de bovenbouw
+    cil(bak.doom, 17.5, 17.0, 22, tx, ty + 101, tz, 8, 12);                           // de bovenbouw
+    cil(bak.doom, 18.3, 18.3, 1.4, tx, ty + 122, tz, 8, 12);
+    for(let k = 0; k < 8; k++){
+      const a = k / 8 * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a);
+      // getrapte steunbeer op elke hoek
+      for(const [h0, hh, diep, rad] of [[0, 34, 7, 18.2], [34, 30, 5, 17.0], [64, 26, 3.4, 15.9]]) doos(bak.doom, diep, hh, 3.2, tx + ca * rad, ty + h0, tz + sa * rad, -a, 6);
+      doos(bak.doom, 3.2, 9, 3.2, tx + ca * 18.0, ty + 123, tz + sa * 18.0, -a, 4);                                  // kanteel op de hoek
+      { const st = new THREE.ConeGeometry(1.5, 9, 4); st.rotateY(Math.PI / 4 - a); st.translate(tx + ca * 18.0, ty + 136.5, tz + sa * 18.0); bak.doom.push(st.toNonIndexed()); }   // stekel erop
+      // de ramen zitten in het midden van elk vlak
+      const b = (k + 0.5) / 8 * Math.PI * 2, cb = Math.cos(b), sb = Math.sin(b);
+      const raam = (yy, rr, w, h, aan) => { const dR = rr * R8; doos(bak.donker, w + 0.9, h + 1.2, 0.5, tx + cb * (dR + 0.05), ty + yy - 0.6, tz + sb * (dR + 0.05), -b + Math.PI / 2, 1); const pt = new THREE.ConeGeometry((w + 0.9) * 0.71, w * 1.3, 4); pt.rotateY(Math.PI / 4); pt.scale(1, 1, 0.3); pt.rotateY(-b + Math.PI / 2); pt.translate(tx + cb * (dR + 0.05), ty + yy + h + 0.6 + w * 0.65, tz + sb * (dR + 0.05)); bak.donker.push(pt.toNonIndexed()); if(aan){ const g = new THREE.PlaneGeometry(w, h); g.rotateY(-b + Math.PI / 2); g.translate(tx + cb * (dR + 0.34), ty + yy + h / 2, tz + sb * (dR + 0.34)); bak.torenRaam.push(g); } };
+      raam(104, 17.3, 3.0, 13, true);                                                                                // de grote ramen van de bovenbouw
+      raam(70, 15.6, 1.5, 7, r() < 0.7); raam(40, 16.8, 1.5, 7, r() < 0.5); raam(12, 17.9, 1.3, 5, r() < 0.3);
+    }
+    { const schaal = new THREE.CylinderGeometry(11, 7, 3, 16); schaal.translate(tx, ty + 124, tz); bak.doom.push(schaal.toNonIndexed()); const gloed = new THREE.CylinderGeometry(10.4, 10.4, 0.3, 16); gloed.translate(tx, ty + 125.6, tz); bak.gloei.push(gloed.toNonIndexed()); }
+    vuur(tx, ty + 125, tz, 15); vuur(tx - 4, ty + 125, tz + 3, 9); vuur(tx + 4, ty + 125, tz - 3, 10); vuur(tx + 1, ty + 125, tz + 5, 8); vuur(tx - 2, ty + 125, tz - 5, 8);
+    // de rotsvoet: de toren staat op een ruwe klip in plaats van op een groen heuveltje
+    { const NA = 40, NR = 7, pos = [], uvs = [], idx = [], top = 3.5;
+      for(let j = 0; j <= NR; j++){ const t = j / NR; for(let i = 0; i <= NA; i++){ if(i === NA){ const q = (j * (NA + 1)) * 3; pos.push(pos[q], pos[q + 1], pos[q + 2]); uvs.push(8, t * 2.5); continue; } const a = i / NA * Math.PI * 2, kr = j === 0 ? 0 : r() - 0.5; const rad = 15 + t * 9 + Math.pow(t, 1.2) * 17 + (j ? Math.sin(a * 5 + j) * 2.2 + kr * 3 : 0); let y = top - Math.pow(t, 1.4) * (T.h + top + 5) + (j ? kr * 2.2 : 0); const x = Math.cos(a) * rad, z = Math.sin(a) * rad; y = Math.max(y, hoogteOp(T.x + x, T.z + z) - T.h + 0.9); pos.push(tx + x, ty + y, tz + z); uvs.push(a / (Math.PI * 2) * 8, t * 2.5); } }
+      for(let j = 0; j < NR; j++) for(let i = 0; i < NA; i++){ const q0 = j * (NA + 1) + i, q1 = q0 + NA + 1; idx.push(q0, q0 + 1, q1, q0 + 1, q1 + 1, q1); }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2)); g.setIndex(idx); g.computeVertexNormals(); bak.rots.push(g.toNonIndexed());
+      for(let k = 0; k < 14; k++){ const a = r() * Math.PI * 2, rr = 22 + r() * 14, bl = new THREE.DodecahedronGeometry(2.5 + r() * 3.5, 0); bl.scale(1, 1.3 + r(), 0.8); bl.rotateY(r() * 6); bl.translate(tx + Math.cos(a) * rr, ty - 1 - r() * 4, tz + Math.sin(a) * rr); bak.rots.push(bl); }
+    }
     // (géén PointLight: zodra er een puntlicht in beeld komt, compileren de eigen shaders van zee en
     //  grond opnieuw mét puntlicht-code en dat gaat stuk → alles zwart. De gloed komt van de emissive delen.)
   }
 
   // ════════ ALLES SAMENVOEGEN EN IN DE SCÈNE ════════
-  const mats = {steen: steenMat, leien: leienMat, koper: koperMat, donker: donkerMat, raam: raamMat, banier: banierMat, vlag: vlagMat, goud: goudMat, doom: doomMat, gloei: gloeiMat, stam: stamMat, den: denMat, rood: roodMat, haag: haagMat, water: waterMat, rots: rotsMat, bosgrond: bosgrondMat, kei: keiMat, vlam: vlamMat, staal: staalMat, roodDonker: roodDonkerMat, loofRood: loofRoodMat, loofGroen: loofGroenMat, naald: naaldMat, schors: schorsMat, spriet: sprietMat, tuinGras: tuinGrasMat, steenBinnen: steenBinnenMat, steenBinnen2: steenBinnen2Mat, tapijt: tapijtMat, marmer: marmerMat, kristal: kristalMat, glas: glasMat, straal: straalMat, binDonker: binDonkerMat, binStam: binStamMat, binKoper: binKoperMat, binStaal: binStaalMat, binBanier: binBanierMat, binGoud: binGoudMat};
+  const mats = {steen: steenMat, leien: leienMat, koper: koperMat, donker: donkerMat, raam: raamMat, banier: banierMat, vlag: vlagMat, masker: maskerMat, graniet: granietMat, brons: bronsMat, oog: oogMat, hout: houtMat, torenRaam: torenRaamMat, plaat: plaatMat, goud: goudMat, doom: doomMat, gloei: gloeiMat, stam: stamMat, den: denMat, rood: roodMat, haag: haagMat, water: waterMat, rots: rotsMat, bosgrond: bosgrondMat, kei: keiMat, vlam: vlamMat, staal: staalMat, roodDonker: roodDonkerMat, loofRood: loofRoodMat, loofGroen: loofGroenMat, naald: naaldMat, schors: schorsMat, spriet: sprietMat, tuinGras: tuinGrasMat, steenBinnen: steenBinnenMat, steenBinnen2: steenBinnen2Mat, tapijt: tapijtMat, marmer: marmerMat, kristal: kristalMat, glas: glasMat, straal: straalMat, binDonker: binDonkerMat, binStam: binStamMat, binKoper: binKoperMat, binStaal: binStaalMat, binBanier: binBanierMat, binGoud: binGoudMat};
   for(const naam in bak){
     if(!bak[naam].length) continue;
     const m = new THREE.Mesh(voegSamen(bak[naam]), mats[naam]);
-    m.castShadow = !['gloei', 'banier', 'vlag', 'loofRood', 'loofGroen', 'naald', 'spriet', 'tuinGras', 'vlam', 'glas', 'straal', 'bosgrond'].includes(naam); if(naam === 'straal') m.renderOrder = 3; m.receiveShadow = true;
+    m.castShadow = !['gloei', 'banier', 'vlag', 'oog', 'torenRaam', 'plaat', 'loofRood', 'loofGroen', 'naald', 'spriet', 'tuinGras', 'vlam', 'glas', 'straal', 'bosgrond'].includes(naam); if(naam === 'straal') m.renderOrder = 3; m.receiveShadow = true;
     G.add(m);
   }
   // de druppels van de fontein: een wolk puntjes die uit het spuitmondje omhoog gaan en in de bak vallen
