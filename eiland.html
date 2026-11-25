@@ -10677,7 +10677,7 @@ function apTeken(){
 // 🌀 HET GROTE PORTAAL IN DE LUCHT (Brian 25 nov 2026: "maak dat er over 2 uurtjes een groot portaal in de lucht
 // komt en zorg dat ik hem kan activeren in mijn admin-paneel").
 // Het portaal hangt hoog boven het midden van de kaart (1050 m, ruim boven de wolkenkrabbers van 446 m), is 1040 m breed
-// en hangt in een vaste stand: schuin naar beneden gekanteld, met zijn gezicht naar het strand.
+// en ligt plat in de lucht, als een gat in de hemel boven de stad.
 // · PORTAAL.tijd = het moment waarop het voor IEDEREEN vanzelf opengaat (echte klok, dus overal tegelijk).
 //   Wie later binnenkomt ziet het meteen open hangen.
 // · PORTAAL.admin = de knop in het admin-paneel van NovaX: true = open, false = dicht, null = de klok volgen.
@@ -10726,7 +10726,7 @@ function updatePortaal(dt, t){
   P.open = Math.max(0, Math.min(1, P.open + (moet ? 1 : -1) * dt / 6));
   const g = P.groep; g.visible = P.open > 0.001; if(!g.visible) return;
   const e = P.open * P.open * (3 - 2 * P.open);
-  g.rotation.set(0.95, 0, 0);   // vaste stand (Brian 25 nov: "het lijkt alsof hij de hele tijd naar je kijkt, dat moet niet"): schuin naar beneden, met zijn gezicht naar het strand
+  g.rotation.set(Math.PI / 2, 0, 0);   // plat in de lucht, als een gat in de hemel (Brian 25 nov: "hij moet niet schuin staan"; eerder: niet met de speler meedraaien)
   g.scale.setScalar(Math.max(0.001, e) * (1 + 0.015 * Math.sin(t * 1.7)));
   P.mat.uniforms.uT.value = t; P.mat.uniforms.uOpen.value = e;
   P.blokken.rotation.z = -t * 0.25; P.gloed.material.opacity = 0.55 + 0.25 * Math.sin(t * 2.3);
