@@ -10666,10 +10666,74 @@ function apTeken(){
   knop('🙈', 'Armen ' + (armenZichtbaar ? 'ZICHTBAAR' : 'VERBORGEN'), 'je eigen armen niet meer in beeld · de pickaxe blijft te zien', () => { zetArmen(!armenZichtbaar); zeg(armenZichtbaar ? '👐 armen weer zichtbaar' : '🙈 armen verborgen'); apTeken(); }, !armenZichtbaar);
   knop('⛈️', 'Onweer NU', 'donkere lucht, regen, bliksem en donder, ~60 sec', () => { startOnweer(60); apSluit(); });
   knop('🐙', 'Kraken NU', 'de zee gaat meteen borrelen, 12 sec later komt hij', () => apRamp('kraken'));
+  { const pOpen = portaalMoetOpen();
+    knop('🌀', 'Portaal ' + (pOpen ? 'SLUITEN' : 'OPENEN'), 'het grote portaal in de lucht · gaat voor iedereen vanzelf open op 26 nov om 00:30 · deze knop werkt alleen op jouw scherm', () => { PORTAAL.admin = !pOpen; apSluit(); if(pOpen) zeg('🌀 het portaal gaat dicht'); }, pOpen);
+    if(PORTAAL.admin !== null) knop('⏰', 'Portaal terug op de klok', 'de knop loslaten: het portaal volgt weer de tijd van 00:30', () => { PORTAAL.admin = null; apSluit(); zeg('⏰ het portaal volgt weer de klok'); }); }
   knop('🪵', '+100 hout & +100 steen', 'genoeg voor muren, daken en de pickaxe', () => { houtBak.aantal += 100; steenBak.aantal += 100; try { localStorage.setItem(houtBak.sleutel, String(houtBak.aantal)); localStorage.setItem(steenBak.sleutel, String(steenBak.aantal)); } catch(e) {} toonHout(true); zeg('🪵 +100 hout · 🪨 +100 steen'); apTeken(); });
   knop('🏖️', 'Teleport: strand', 'terug naar het beginstrand', () => apTeleport(0, THUIS.z, '🏖️ terug op het strand'));
   knop('🧹', 'Eiland resetten', 'muren, daken, gaten, hout en steen weg — begint opnieuw', () => { if(!confirm('Alles van het eiland wissen en opnieuw beginnen?')) return; try { Object.keys(localStorage).filter(k => k.startsWith('deluxe-eiland')).forEach(k => localStorage.removeItem(k)); } catch(e) {} location.reload(); });
   knop('🏠', 'Naar het lobby-paneel', 'de AP van deluxeedition.nl (verbannen, mods, vibes)', () => { location.href = 'index.html'; });
+}
+// 🌀 HET GROTE PORTAAL IN DE LUCHT (Brian 25 nov 2026: "maak dat er over 2 uurtjes een groot portaal in de lucht
+// komt en zorg dat ik hem kan activeren in mijn admin-paneel").
+// Het portaal hangt hoog boven het midden van de kaart (950 m, ruim boven de wolkenkrabbers van 446 m), is 520 m breed
+// en draait altijd met zijn gezicht naar jou toe.
+// · PORTAAL.tijd = het moment waarop het voor IEDEREEN vanzelf opengaat (echte klok, dus overal tegelijk).
+//   Wie later binnenkomt ziet het meteen open hangen.
+// · PORTAAL.admin = de knop in het admin-paneel van NovaX: true = open, false = dicht, null = de klok volgen.
+//   Die knop werkt alleen op het scherm van NovaX zelf (er gaat niets naar de server).
+// Het portaal doet nog niets: er komt niets uit en je kunt er niet doorheen.
+const PORTAAL = {tijd: new Date('2026-11-26T00:30:00+01:00').getTime(), x: 0, y: 950, z: 0, r: 260, open: 0, admin: null, groep: null, gemeld: 0, wasOpen: false, oog: new THREE.Vector3()};
+function portaalMoetOpen(){ return PORTAAL.admin !== null ? PORTAAL.admin : Date.now() >= PORTAAL.tijd; }
+function bouwPortaal(){
+  const P = PORTAAL, R = P.r, g = new THREE.Group(); g.position.set(P.x, P.y, P.z);
+  // de gloed erachter
+  { const c = document.createElement('canvas'); c.width = c.height = 256; const q = c.getContext('2d'), gr = q.createRadialGradient(128, 128, 20, 128, 128, 128);
+    gr.addColorStop(0, 'rgba(190,120,255,0.75)'); gr.addColorStop(0.45, 'rgba(110,70,255,0.3)'); gr.addColorStop(1, 'rgba(60,40,200,0)'); q.fillStyle = gr; q.fillRect(0, 0, 256, 256);
+    const s = new THREE.Mesh(new THREE.PlaneGeometry(R * 3.6, R * 3.6), new THREE.MeshBasicMaterial({map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, side: THREE.DoubleSide})); s.position.z = -2; g.add(s); P.gloed = s; }
+  // de draaikolk
+  P.mat = new THREE.ShaderMaterial({transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false, uniforms: {uT: {value: 0}, uOpen: {value: 0}},
+    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: [
+      'varying vec2 vUv; uniform float uT; uniform float uOpen;',
+      'void main(){',
+      '  vec2 p = vUv * 2.0 - 1.0; float r = length(p); if(r > 1.0) discard; float a = atan(p.y, p.x);',
+      '  float sp = sin(a * 3.0 + r * 9.0 - uT * 2.2) * 0.5 + 0.5, sp2 = sin(a * 7.0 - r * 16.0 + uT * 3.1) * 0.5 + 0.5, diep = smoothstep(0.0, 0.9, r);',
+      '  vec3 paars = vec3(0.55, 0.15, 1.0), blauw = vec3(0.15, 0.6, 1.0);',
+      '  vec3 c = mix(vec3(0.02, 0.0, 0.08), mix(paars, blauw, sp), diep * (0.35 + 0.65 * sp2));',
+      '  c += vec3(1.0, 0.9, 1.0) * pow(sp * sp2, 3.0) * diep * 0.9 + paars * smoothstep(0.75, 1.0, r) * 1.2;',
+      '  gl_FragColor = vec4(c, smoothstep(1.0, 0.9, r) * uOpen);',
+      '}'].join('\n')});
+  g.add(new THREE.Mesh(new THREE.CircleGeometry(R, 72), P.mat));
+  // de rand: een gloeiende ring, en daaromheen twaalf blokken die de andere kant op draaien
+  const ringMat = new THREE.MeshBasicMaterial({color: 0xc08cff, fog: false}), blokMat = new THREE.MeshBasicMaterial({color: 0x6fd0ff, fog: false});
+  g.add(new THREE.Mesh(new THREE.TorusGeometry(R * 1.02, R * 0.04, 12, 96), ringMat));
+  P.blokken = new THREE.Group(); for(let i = 0; i < 12; i++){ const a = i / 12 * Math.PI * 2, b = new THREE.Mesh(new THREE.BoxGeometry(R * 0.2, R * 0.05, R * 0.05), blokMat); b.position.set(Math.cos(a) * R * 1.16, Math.sin(a) * R * 1.16, 0); b.rotation.z = a + Math.PI / 2; P.blokken.add(b); } g.add(P.blokken);
+  // vonken die in een spiraal naar binnen worden gezogen
+  { const N = 260, pos = new Float32Array(N * 3); P.vonk = []; for(let i = 0; i < N; i++) P.vonk.push({a: Math.random() * 6.283, r: 0.2 + Math.random() * 1.5, s: 0.25 + Math.random() * 0.5});
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    P.vonken = new THREE.Points(geo, new THREE.PointsMaterial({color: 0xd9c2ff, size: R * 0.045, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending, fog: false})); P.vonken.frustumCulled = false; g.add(P.vonken); }
+  g.visible = false; scene.add(g); P.groep = g;
+}
+function updatePortaal(dt, t){
+  const P = PORTAAL, nu = Date.now(), moet = portaalMoetOpen();
+  if(!P.groep){ if(!moet && P.tijd - nu > 90000) return; bouwPortaal(); if(moet && P.admin === null && nu - P.tijd > 15000){ P.open = 1; P.wasOpen = true; } }   // wie later binnenkomt ziet hem al open
+  if(P.admin === null && !moet){ const rest = (P.tijd - nu) / 1000;
+    if(rest < 60 && P.gemeld < 1){ P.gemeld = 1; zeg('⚡ De lucht boven het eiland begint te trillen…'); }
+    if(rest < 10 && P.gemeld < 2){ P.gemeld = 2; zeg('🌀 Kijk omhoog!'); } }
+  if(moet && !P.wasOpen){ P.wasOpen = true; zeg('🌀 ER GAAT EEN PORTAAL OPEN IN DE LUCHT!'); try { startOnweer(25); } catch(e) {} }
+  if(!moet) P.wasOpen = false;
+  P.open = Math.max(0, Math.min(1, P.open + (moet ? 1 : -1) * dt / 6));
+  const g = P.groep; g.visible = P.open > 0.001; if(!g.visible) return;
+  const e = P.open * P.open * (3 - 2 * P.open);
+  camera.getWorldPosition(P.oog);
+  g.rotation.set(Math.min(1.2, Math.atan2(P.y - P.oog.y, Math.hypot(P.oog.x - P.x, P.oog.z - P.z))), Math.atan2(P.oog.x - P.x, P.oog.z - P.z), 0, 'YXZ');   // altijd met zijn gezicht naar jou, ook als je er bijna onder staat
+  g.scale.setScalar(Math.max(0.001, e) * (1 + 0.015 * Math.sin(t * 1.7)));
+  P.mat.uniforms.uT.value = t; P.mat.uniforms.uOpen.value = e;
+  P.blokken.rotation.z = -t * 0.25; P.gloed.material.opacity = 0.55 + 0.25 * Math.sin(t * 2.3);
+  const A = P.vonken.geometry.attributes.position;
+  for(let i = 0; i < P.vonk.length; i++){ const v = P.vonk[i]; v.r -= dt * v.s * 0.35; v.a += dt * (0.6 + 1.2 / (v.r + 0.15)); if(v.r < 0.05){ v.r = 1.3 + Math.random() * 0.5; v.a = Math.random() * 6.283; } A.setXYZ(i, Math.cos(v.a) * v.r * P.r, Math.sin(v.a) * v.r * P.r, 1.5); }
+  A.needsUpdate = true;
 }
 // 🎥 FILMEN (Brian 7 sep 2026): neem op wat jij ziet — het spel-canvas op 30 fps
 // mét het spelgeluid. Start via het admin-paneel of de V-toets (NovaX), stop
@@ -11451,6 +11515,7 @@ function loop(nu){
   }
   updateStad(dt, t);    // 🚕 taxi's rijden, vliegtuiglichten knipperen
   updateKasteel(dt, t); // 🏰 de fontein van Castle Doom spuit
+  updatePortaal(dt, t); // 🌀 het grote portaal in de lucht
   updateLift();         // 🛗 sta je bij een ingang of vóór de lift?
   golfZee(t);
   updateWolkenV2(dt, t);   // ☁️ v2: stapelwolken + wolkenlaag reizen mee en drijven
