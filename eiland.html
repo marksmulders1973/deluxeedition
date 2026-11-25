@@ -3309,9 +3309,9 @@ function updateStad(dt, t){
     // het masker met de kap
     tekenMasker(g, m, 256, 420, 1.12);
     // DOOM in geborduurde gouden letters, met een schaduw eronder
-    g.textAlign = 'center'; g.font = '900 104px Georgia, "Times New Roman", serif';
-    if(m === 'kleur'){ g.fillStyle = 'rgba(0,0,0,0.55)'; g.fillText('DOOM', 260, 760); const q = g.createLinearGradient(0, 680, 0, 760); q.addColorStop(0, '#f8e7a6'); q.addColorStop(0.5, '#d2a842'); q.addColorStop(1, '#8c661a'); g.fillStyle = q; g.fillText('DOOM', 256, 755); g.lineWidth = 1.5; g.strokeStyle = 'rgba(70,48,10,0.9)'; g.strokeText('DOOM', 256, 755); for(let i = 0; i < 500; i++){ g.fillStyle = `rgba(60,40,8,${r() * 0.25})`; g.fillRect(96 + r() * 320, 676 + r() * 84, 1, 4); } }
-    else { g.fillStyle = '#f4f4f4'; g.fillText('DOOM', 256, 755); }
+    g.textAlign = 'center'; g.font = '900 52px Georgia, "Times New Roman", serif';
+    if(m === 'kleur'){ g.fillStyle = 'rgba(0,0,0,0.55)'; g.fillText('OBLITERATOR', 259, 753, 330); const q = g.createLinearGradient(0, 680, 0, 760); q.addColorStop(0, '#f8e7a6'); q.addColorStop(0.5, '#d2a842'); q.addColorStop(1, '#8c661a'); g.fillStyle = q; g.fillText('OBLITERATOR', 256, 750, 330); g.lineWidth = 1.5; g.strokeStyle = 'rgba(70,48,10,0.9)'; g.strokeText('OBLITERATOR', 256, 750, 330); for(let i = 0; i < 500; i++){ g.fillStyle = `rgba(60,40,8,${r() * 0.25})`; g.fillRect(96 + r() * 320, 676 + r() * 84, 1, 4); } }
+    else { g.fillStyle = '#f4f4f4'; g.fillText('OBLITERATOR', 256, 750, 330); }
     g.font = '700 30px Georgia, "Times New Roman", serif'; g.fillStyle = K('#c9a24a', '#e2e2e2'); g.fillText('L A T V E R I A', 256, 806);
     g.strokeStyle = K('#c9a24a', '#e2e2e2'); g.lineWidth = 3; for(const sx of [-1, 1]){ g.beginPath(); g.moveTo(256 + sx * 60, 832); g.lineTo(256 + sx * 170, 832); g.stroke(); } g.fillStyle = K('#e3c16a', '#f8f8f8'); g.beginPath(); g.moveTo(256, 820); g.lineTo(268, 832); g.lineTo(256, 844); g.lineTo(244, 832); g.closePath(); g.fill();
     if(m === 'kleur'){
@@ -3600,7 +3600,7 @@ function updateStad(dt, t){
     const q = g.createLinearGradient(0, 0, 0, 320); q.addColorStop(0, '#8a6a34'); q.addColorStop(0.5, '#5e4520'); q.addColorStop(1, '#3d2b12'); g.fillStyle = q; g.fillRect(0, 0, 1024, 320);
     for(let i = 0; i < 9000; i++){ g.fillStyle = r() < 0.5 ? `rgba(0,0,0,${r() * 0.2})` : `rgba(120,200,170,${r() * 0.12})`; g.fillRect(r() * 1024, r() * 320, 3, 2); }
     g.strokeStyle = '#d6b46a'; g.lineWidth = 8; g.strokeRect(18, 18, 988, 284); g.lineWidth = 2; g.strokeRect(32, 32, 960, 256);
-    g.textAlign = 'center'; g.fillStyle = 'rgba(0,0,0,0.6)'; g.font = '900 96px Georgia, serif'; g.fillText('VICTOR VON DOOM', 516, 156); g.fillStyle = '#e8cf8a'; g.fillText('VICTOR VON DOOM', 512, 150);
+    g.textAlign = 'center'; g.fillStyle = 'rgba(0,0,0,0.6)'; g.font = '900 96px Georgia, serif'; g.fillText('DE OBLITERATOR', 516, 156); g.fillStyle = '#e8cf8a'; g.fillText('DE OBLITERATOR', 512, 150);
     g.font = '700 46px Georgia, serif'; g.fillStyle = '#d6b46a'; g.fillText('HEERSER VAN LATVERIA', 512, 236);
     for(const [x, y] of [[52, 52], [972, 52], [52, 268], [972, 268]]){ const n = g.createRadialGradient(x - 3, y - 3, 1, x, y, 12); n.addColorStop(0, '#f6e6b0'); n.addColorStop(1, '#3d2b12'); g.fillStyle = n; g.beginPath(); g.arc(x, y, 12, 0, Math.PI * 2); g.fill(); }
     const t = new THREE.CanvasTexture(c); t.anisotropy = 8; return new THREE.MeshStandardMaterial({map: t, roughness: 0.5, metalness: 0.6, envMap: env, envMapIntensity: 0.4});
@@ -4275,60 +4275,156 @@ function updateStad(dt, t){
         // animatie de bovenbenen, knieën en ellebogen bij te draaien (zie updateKasteel).
         new THREE.GLTFLoader().load('models/xbot.glb', (gltf) => { try {
           const D = KASTEEL_ANIM.doom, mdl = gltf.scene, SM = 1.1, B = (n) => mdl.getObjectByName('mixamorig' + n);
-          // kleuren naar het voorbeeldbeeld van Mark en Brian: donker olijfgroen doek, donker staal met een bronzen gloed, leer en bont
-          const staalD = harnasBinnen.clone(); staalD.color.setHex(0x8f8577); staalD.metalness = 0.92; staalD.roughness = 0.3; staalD.envMapIntensity = 1.25;
-          // 23 nov (Brian: "maak alles wat donkergroen is bij hem rood"): zijn doek is nu donkerrood, met dezelfde geweven draadjes
-          const stof = (() => { const c = canvas(256, 256), g = c.getContext('2d'); g.fillStyle = '#7a1616'; g.fillRect(0, 0, 256, 256);
-            for(let i = 0; i < 9000; i++){ g.fillStyle = Math.random() < 0.5 ? `rgba(0,0,0,${0.05 + Math.random() * 0.14})` : `rgba(255,150,130,${0.02 + Math.random() * 0.07})`; g.fillRect(Math.random() * 256, Math.random() * 256, 1, 2 + Math.random() * 4); }
-            for(let y = 0; y < 256; y += 3){ g.fillStyle = 'rgba(0,0,0,0.07)'; g.fillRect(0, y, 256, 1); }
-            const m = doomStofMat.clone(); m.map = tex(c); m.bumpMap = m.map; m.emissive = new THREE.Color(0x1c0505); return m; })();
-          const leer = new THREE.MeshStandardMaterial({color: 0x4a2f1c, roughness: 0.75}), bont = new THREE.MeshStandardMaterial({color: 0xd9d1b9, roughness: 1, flatShading: true});
-          const huid = staalD.clone(); huid.skinning = true; const scharnier = staalD.clone(); scharnier.skinning = true; scharnier.color.setHex(0x4d4a46);
+          // ── 🦾 OBLITERATOR v3 (25 nov 2026, Brian: "nu is hij niet zo realistisch, maak hem realistisch, en vanaf nu heet hij Obliterator") ──
+          // Wat er anders is dan de versie van 23 nov:
+          //  · het masker is één geboetseerd stuk staal (oogkassen, neusrug, kin) met een geschilderde huid: naden, klinknagels,
+          //    krassen, roet onder de ogen en echte gaten voor ogen en mondrooster (was: blokjes op een bol)
+          //  · de kap is een echte kap met een omgeslagen rand, plooien en schaduw erin (was: een bol om het hoofd)
+          //  · fijn geweven wol in diep donkerrood, met een zachte glans langs de randen (was: grof "gebreid" felrood)
+          //  · een vol harnas over armen en benen: schouderplaten in lagen, elleboogkappen, onderarmplaten, handschoenkappen,
+          //    dijplaten, knieschijven, scheenplaten en ijzeren schoenen (was: het kale lijf van de pop)
+          //  · een lange zware mantel met diepe plooien, een bontkraag van honderden haarplukken, en een schaduw onder zijn voeten
+          const sm = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); }, G2 = (x, c, w) => Math.exp(-Math.pow((x - c) / w, 2));
+          const net = (NU, NV, f, uS = 1, vS = 1) => { const pos = [], uvs = [], idx = [];                      // een lap: f(u, v) geeft het punt
+            for(let j = 0; j <= NV; j++) for(let i = 0; i <= NU; i++){ const q = f(i / NU, j / NV); pos.push(q[0], q[1], q[2]); uvs.push(i / NU * uS, j / NV * vS); }
+            for(let j = 0; j < NV; j++) for(let i = 0; i < NU; i++){ const a = j * (NU + 1) + i, b = a + NU + 1; idx.push(a, b, a + 1, a + 1, b, b + 1); }
+            const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2)); g.setIndex(idx); g.computeVertexNormals(); return g; };
+          // staal: donker wapenstaal dat de zaal en de vuren spiegelt
+          const staalD = harnasBinnen.clone(); staalD.color.setHex(0x80848b); staalD.metalness = 0.9; staalD.roughness = 0.34; staalD.envMapIntensity = 1.25; staalD.side = THREE.DoubleSide;
+          const staalDonker = staalD.clone(); staalDonker.color.setHex(0x3f4146);
+          const goudD = goudMat.clone(); goudD.side = THREE.DoubleSide; goudD.color.setHex(0xb98a3a); goudD.roughness = 0.42; goudD.envMap = zaalSpiegel;
+          // wol: fijn geweven (schering en inslag), met een zachte gloed langs de randen zoals echte stof heeft
+          const maakStof = (basis, rand, gloed) => { const c = canvas(256, 256), g = c.getContext('2d'); g.fillStyle = basis; g.fillRect(0, 0, 256, 256);
+            for(let x = 0; x < 256; x += 2){ g.fillStyle = 'rgba(0,0,0,' + (0.06 + r() * 0.1) + ')'; g.fillRect(x, 0, 1, 256); } for(let y = 0; y < 256; y += 2){ g.fillStyle = 'rgba(0,0,0,' + (0.04 + r() * 0.1) + ')'; g.fillRect(0, y, 256, 1); }
+            for(let i = 0; i < 5000; i++){ g.fillStyle = r() < 0.55 ? 'rgba(0,0,0,' + (0.04 + r() * 0.12) + ')' : 'rgba(255,170,150,' + (0.02 + r() * 0.05) + ')'; g.fillRect(r() * 256, r() * 256, 1 + r() * 2, 1); }
+            for(let i = 0; i < 14; i++){ const x = r() * 256, y = r() * 256, rad = 20 + r() * 50, q = g.createRadialGradient(x, y, 0, x, y, rad); q.addColorStop(0, 'rgba(0,0,0,' + (0.08 + r() * 0.1) + ')'); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect(x - rad, y - rad, rad * 2, rad * 2); }
+            const t = tex(c), m = new THREE.MeshStandardMaterial({map: t, bumpMap: t, bumpScale: 0.01, roughness: 0.96, side: THREE.DoubleSide, emissive: new THREE.Color(gloed)});
+            m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <tonemapping_fragment>', 'gl_FragColor.rgb += vec3(' + rand + ') * pow(1.0 - abs(dot(normalize(normal), normalize(vViewPosition))), 3.0);\n#include <tonemapping_fragment>'); };
+            return m; };
+          const stof = maakStof('#520d11', '0.2, 0.045, 0.04', 0x100303), stofDiep = maakStof('#3a090c', '0.14, 0.03, 0.03', 0x0a0202), schaduwMat = new THREE.MeshBasicMaterial({color: 0x070304});
+          const leer = new THREE.MeshStandardMaterial({color: 0x3a2516, roughness: 0.7, side: THREE.DoubleSide, emissive: 0x070402});
+          const bont = (() => { const c = canvas(64, 128), g = c.getContext('2d'), q = g.createLinearGradient(0, 0, 0, 128); q.addColorStop(0, '#74665a'); q.addColorStop(0.4, '#40362e'); q.addColorStop(1, '#17120f'); g.fillStyle = q; g.fillRect(0, 0, 64, 128);
+            for(let i = 0; i < 500; i++){ g.fillStyle = r() < 0.5 ? 'rgba(0,0,0,' + (r() * 0.3) + ')' : 'rgba(230,215,190,' + (r() * 0.18) + ')'; g.fillRect(r() * 64, r() * 128, 1, 6 + r() * 30); }
+            return new THREE.MeshStandardMaterial({map: tex(c), roughness: 1, side: THREE.DoubleSide, emissive: 0x0b0907}); })();
+          const huid = staalDonker.clone(); huid.skinning = true; const scharnier = staalD.clone(); scharnier.skinning = true; scharnier.color.setHex(0x2c2d31);
           mdl.traverse((o) => { if(o.isSkinnedMesh){ o.material = /Joints/.test(o.name) ? scharnier : huid; o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; } });
           mdl.updateMatrixWorld(true);
           const hang = (bot, delen) => { const gr = new THREE.Group(); for(const [mat, geos] of delen){ if(!geos.length) continue; const m = new THREE.Mesh(voegSamen(geos.map(g => g.index ? g.toNonIndexed() : g)), mat); m.castShadow = true; m.receiveShadow = true; gr.add(m); } mdl.add(gr); gr.updateMatrixWorld(true); B(bot).attach(gr); return gr; };
-          const bolG = (px, py, pz, rr, a = 1, b = 1, c = 1) => { const g = new THREE.SphereGeometry(rr, 16, 12); g.scale(a, b, c); g.translate(px, py, pz); return g; };
-          // hoofd: masker + kap
-          { const kS = [], kK = [], nD = bak.donker.length, nO = bak.oog.length; masker3D(0, 1.69, 0.04, 0, 0.128, kS, kK); const kDo = bak.donker.splice(nD), kOo = bak.oog.splice(nO);
-            hang('Head', [[kopMat, kS], [stof, kK], [donkerMat, kDo], [oogMat, kOo]]); }
-          // tuniek (bovenlijf) + kap die op de schouders valt + gouden spelden met koord
-          { const prof = [[0.14, 0.95], [0.152, 1.0], [0.157, 1.1], [0.172, 1.22], [0.2, 1.34], [0.2, 1.42], [0.15, 1.5], [0.09, 1.55]].map(q => new THREE.Vector2(q[0], q[1]));
-            const lijf = new THREE.LatheGeometry(prof, 28), P = lijf.attributes.position;
-            for(let i = 0; i < P.count; i++){ const x = P.getX(i), y = P.getY(i), z = P.getZ(i), a = Math.atan2(z, x), kr = 1 + 0.02 * Math.sin(a * 11 + y * 30) + 0.012 * Math.sin(y * 95 + a * 3); P.setXYZ(i, x * kr, y, z * kr * 0.9); } lijf.computeVertexNormals();
-            const cape = new THREE.CylinderGeometry(0.1, 0.21, 0.17, 20, 2, true); { const Q = cape.attributes.position; for(let i = 0; i < Q.count; i++) Q.setZ(i, Q.getZ(i) * 0.8 - 0.03); cape.computeVertexNormals(); } cape.translate(0, 1.5, 0);
-            const koord = new THREE.CylinderGeometry(0.007, 0.007, 0.14, 6); koord.rotateZ(Math.PI / 2); koord.translate(0, 1.4, 0.142);
-            hang('Spine1', [[stof, [lijf]]]); const goud = [bolG(0.105, 1.43, 0.17, 0.05, 1, 1, 0.42), bolG(-0.105, 1.43, 0.17, 0.05, 1, 1, 0.42)];
-            for(let i = 0; i <= 10; i++){ const sch = new THREE.TorusGeometry(0.013, 0.0045, 5, 8); if(i % 2) sch.rotateY(Math.PI / 2); sch.translate(-0.075 + 0.15 * i / 10, 1.415 - 0.04 * Math.sin(Math.PI * i / 10), 0.186); goud.push(sch); }   // de ketting tussen de schijven
-            const vacht = []; for(let i = 0; i < 26; i++){ const a = (i / 25 - 0.5) * 4.6, laag = i % 2; vacht.push(bolG(Math.sin(a) * (0.17 + laag * 0.03), 1.535 - laag * 0.035 + 0.012 * Math.sin(i * 7.3), -Math.cos(a) * 0.15 - 0.03, 0.05 + 0.012 * Math.sin(i * 3.1), 1, 0.85, 1)); }   // bontkraag om de kap
-            hang('Spine2', [[stof, [cape]], [goudMat, goud], [bont, vacht]]); }
-          // mantel: van de schouders om de rug tot zijn kuiten
-          { const NU = 20, NV = 12, pos = [], uvs = [], idx = [];
-            for(let j = 0; j <= NV; j++) for(let i = 0; i <= NU; i++){ const u = i / NU, vv = j / NV, a = (u - 0.5) * 4.0, rad = 0.2 + vv * 0.15 + Math.sin(u * Math.PI * 9) * 0.02 * (0.3 + vv); pos.push(Math.sin(a) * rad, 1.47 - vv * 1.1, -Math.cos(a) * rad * 0.85 - 0.02); uvs.push(u * 3, vv * 3); }
-            for(let j = 0; j < NV; j++) for(let i = 0; i < NU; i++){ const p0 = j * (NU + 1) + i, p1 = p0 + NU + 1; idx.push(p0, p1, p0 + 1, p0 + 1, p1, p1 + 1); }
-            const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2)); g.setIndex(idx); g.computeVertexNormals(); hang('Spine2', [[stof, [g]]]); }
-          // riem met gesp en holster
-          { const riem = new THREE.TorusGeometry(0.16, 0.022, 6, 22); riem.rotateX(Math.PI / 2); riem.scale(1, 1, 0.95); riem.translate(0, 1.01, 0); const hol = new THREE.BoxGeometry(0.05, 0.12, 0.07); hol.translate(0.155, 0.93, 0.03);
-            const gesp = new THREE.BoxGeometry(0.085, 0.06, 0.02); gesp.translate(0, 1.01, 0.168); const zij = [-1, 1].map(k => { const g = new THREE.BoxGeometry(0.04, 0.05, 0.016); g.rotateY(k * 0.5); g.translate(k * 0.075, 1.01, 0.158); return g; });
-            hang('Hips', [[leer, [riem, hol]], [goudMat, [gesp, ...zij]], [staalD, [bolG(0, 1.01, 0.18, 0.02, 1, 1, 0.5)]]]); }
-          // schouderstukken, en per been een halve rok (voor + achter) die aan het bovenbeen hangt
+          const bolG = (px, py, pz, rr, a = 1, b = 1, c = 1) => { const g = new THREE.SphereGeometry(rr, 18, 14); g.scale(a, b, c); g.translate(px, py, pz); return g; };
+
+          // ── HOOFD: het masker ──
+          { const KS = 0.131, KX = 0, KY = 1.692, KZ = 0.034, zet = (g) => { g.scale(KS, KS, KS); g.translate(KX, KY, KZ); return g; };
+            // de vorm: de bol van het oude masker, maar nu met oogkassen, een neusrug, een mond die iets terugligt en een kin
+            const vorm = (X, Y, Z) => { const q = kneed(X, Y, Z); let z = q[2]; if(Z > 0){ const ax = Math.abs(X);
+                z -= 0.085 * G2(ax, 0.30, 0.17) * G2(Y, 0.15, 0.075);
+                z += 0.13 * G2(X, 0, 0.10 + 0.05 * sm(0.25, -0.2, Y)) * sm(0.34, -0.12, Y) * (1 - sm(-0.17, -0.27, Y));
+                z += 0.11 * sm(-0.2, -0.5, Y) * (1 - sm(-0.82, -1.0, Y)) * G2(X, 0, 0.55);                                   // een vlakke, zware kaak
+                z -= 0.03 * (1 - sm(0.27, 0.34, ax)) * sm(-0.66, -0.6, Y) * (1 - sm(-0.4, -0.34, Y));
+                z += 0.05 * G2(Y, -0.86, 0.13) * G2(X, 0, 0.32); }
+              return [q[0], q[1], z]; };
+            const kopG = new THREE.SphereGeometry(1, 72, 54); { const P = kopG.attributes.position, U = kopG.attributes.uv;
+              for(let i = 0; i < P.count; i++){ const X = P.getX(i), Y = P.getY(i), Z = P.getZ(i), q = vorm(X, Y, Z); P.setXYZ(i, q[0], q[1], q[2]); U.setXY(i, 0.5 + Math.atan2(X, Math.max(Z, 0.0001)) / Math.PI, (Y + 1) / 2); } kopG.computeVertexNormals(); }
+            // de huid van het masker, geschilderd: m = 'kleur' of 'bump' (reliëf: licht = hoog, donker = diep)
+            const tekenKop = (m) => { const S = 1024, c = canvas(S, S), g = c.getContext('2d'), K = m === 'kleur', rgba = (a, b, cc, al) => 'rgba(' + a + ',' + b + ',' + cc + ',' + al + ')';
+              const PT = (X, Y) => { const Z = Math.sqrt(Math.max(0.0001, 1 - X * X - Y * Y)); return [(0.5 + Math.atan2(X, Z) / Math.PI) * S, (1 - (Y + 1) / 2) * S]; };
+              const pad = (pts, dicht) => { g.beginPath(); pts.forEach((p, i) => { const q = PT(p[0], p[1]); if(i) g.lineTo(q[0], q[1]); else g.moveTo(q[0], q[1]); }); if(dicht) g.closePath(); };
+              g.fillStyle = K ? '#8b9098' : '#808080'; g.fillRect(0, 0, S, S);
+              if(K){ for(let i = 0; i < 40; i++){ const x = r() * S, y = r() * S, rad = 40 + r() * 140, q = g.createRadialGradient(x, y, 0, x, y, rad); q.addColorStop(0, r() < 0.6 ? rgba(0, 0, 0, 0.05 + r() * 0.1) : rgba(255, 255, 255, 0.03 + r() * 0.06)); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect(x - rad, y - rad, rad * 2, rad * 2); }
+                for(let i = 0; i < 16000; i++){ g.fillStyle = r() < 0.5 ? rgba(0, 0, 0, r() * 0.09) : rgba(255, 255, 255, r() * 0.08); g.fillRect(r() * S, r() * S, 1, 6 + r() * 34); }                        // geborsteld
+                const q = g.createRadialGradient(512, 470, 230, 512, 470, 560); q.addColorStop(0, 'rgba(0,0,0,0)'); q.addColorStop(1, 'rgba(0,0,0,0.6)'); g.fillStyle = q; g.fillRect(0, 0, S, S); }                          // donkerder naar de kap toe
+              else { for(let i = 0; i < 5000; i++){ const v = Math.round(110 + r() * 36); g.fillStyle = rgba(v, v, v, 0.35); g.fillRect(r() * S, r() * S, 2, 2 + r() * 10); } }
+              // naden tussen de platen: een donkere groef met een lichte rand ernaast
+              const naad = (pts, dik = 4) => { g.lineJoin = 'round'; g.lineCap = 'round'; if(K){ pad(pts); g.strokeStyle = 'rgba(70,42,24,0.22)'; g.lineWidth = dik * 3.2; g.stroke(); pad(pts); g.strokeStyle = 'rgba(225,230,238,0.35)'; g.lineWidth = dik; g.save(); g.translate(1.5, 2.5); g.stroke(); g.restore(); pad(pts); g.strokeStyle = 'rgba(18,16,15,0.9)'; g.lineWidth = dik; g.stroke(); }
+                else { pad(pts); g.strokeStyle = '#1c1c1c'; g.lineWidth = dik; g.stroke(); } };
+              const nagel = (X, Y, rad = 8) => { const p = PT(X, Y); if(K){ g.fillStyle = 'rgba(0,0,0,0.5)'; g.beginPath(); g.arc(p[0] + 1.5, p[1] + 2.5, rad + 2, 0, 7); g.fill(); const q = g.createRadialGradient(p[0] - rad * 0.35, p[1] - rad * 0.4, 1, p[0], p[1], rad); q.addColorStop(0, '#dfe3ea'); q.addColorStop(0.55, '#878c95'); q.addColorStop(1, '#3d4046'); g.fillStyle = q; g.beginPath(); g.arc(p[0], p[1], rad, 0, 7); g.fill(); }
+                else { const q = g.createRadialGradient(p[0], p[1], 0, p[0], p[1], rad + 2); q.addColorStop(0, '#ffffff'); q.addColorStop(0.7, '#d0d0d0'); q.addColorStop(1, '#808080'); g.fillStyle = q; g.beginPath(); g.arc(p[0], p[1], rad + 2, 0, 7); g.fill(); } };
+              naad([[-0.62, 0.34], [-0.3, 0.385], [-0.08, 0.34], [0, 0.31], [0.08, 0.34], [0.3, 0.385], [0.62, 0.34]], 5);                                      // wenkbrauwplaat
+              naad([[-0.66, 0.53], [-0.33, 0.55], [0, 0.56], [0.33, 0.55], [0.66, 0.53]], 4); naad([[0, 0.56], [0, 0.97]], 3);                                    // voorhoofdsband + naad over de schedel
+              for(const sx of [-1, 1]){ naad([[sx * 0.075, 0.31], [sx * 0.1, 0.1], [sx * 0.175, -0.2], [sx * 0.12, -0.265]], 3);                                  // neusplaat
+                naad([[sx * 0.6, 0.02], [sx * 0.5, -0.2], [sx * 0.4, -0.5], [sx * 0.33, -0.8]], 4);                                                               // wangplaat
+                naad([[sx * 0.27, -0.36], [sx * 0.4, -0.5]], 3); }
+              naad([[-0.12, -0.265], [0.12, -0.265]], 3);
+              for(let k = -4; k <= 4; k++) nagel(k * 0.145, 0.615 - Math.abs(k) * 0.006, 8); for(const sx of [-1, 1]){ for(const q of [[0.57, -0.08], [0.5, -0.3], [0.43, -0.52], [0.37, -0.72]]) nagel(sx * q[0], q[1], 7); nagel(sx * 0.5, 0.44, 6); nagel(sx * 0.2, 0.445, 6); }
+              // oogspleten: schuin en dreigend, een diep gat met schaduw eromheen
+              for(const sx of [-1, 1]){ const oog = [[0.12, 0.118], [0.2, 0.19], [0.36, 0.225], [0.485, 0.232], [0.5, 0.175], [0.4, 0.112], [0.24, 0.082]].map(q => [sx * q[0], q[1]]);
+                g.save(); if(K){ g.shadowColor = 'rgba(0,0,0,0.95)'; g.shadowBlur = 34; } pad(oog, true); g.fillStyle = K ? '#020202' : '#000000'; g.fill(); if(K) g.fill(); g.restore();
+                if(K){ pad(oog, true); g.strokeStyle = 'rgba(210,216,226,0.3)'; g.lineWidth = 2.5; g.stroke();
+                  const p = PT(sx * 0.31, 0.09), q = g.createLinearGradient(0, p[1], 0, p[1] + 190); q.addColorStop(0, 'rgba(12,8,6,0.5)'); q.addColorStop(1, 'rgba(12,8,6,0)'); g.fillStyle = q; g.fillRect(p[0] - 46, p[1], 92, 190); } }   // roet dat onder de ogen omlaag loopt
+              // mondrooster: een gat met stalen spijlen ervoor
+              { const a = PT(-0.27, -0.36), b = PT(0.27, -0.6), w = b[0] - a[0], h = b[1] - a[1];
+                g.save(); if(K){ g.shadowColor = 'rgba(0,0,0,0.9)'; g.shadowBlur = 26; } g.fillStyle = K ? '#030303' : '#000000'; g.fillRect(a[0], a[1], w, h); g.restore();
+                for(let k = 1; k < 8; k++){ const x = a[0] + w * k / 8 - 5; if(K){ const q = g.createLinearGradient(x, 0, x + 10, 0); q.addColorStop(0, '#30333a'); q.addColorStop(0.4, '#b9bec8'); q.addColorStop(1, '#3a3d44'); g.fillStyle = q; } else g.fillStyle = '#b8b8b8'; g.fillRect(x, a[1] - 2, 10, h + 4); }
+                if(K){ g.fillStyle = '#6d727b'; g.fillRect(a[0], a[1] + h / 2 - 4, w, 8); g.strokeStyle = 'rgba(15,14,13,0.9)'; g.lineWidth = 4; g.strokeRect(a[0] - 3, a[1] - 3, w + 6, h + 6); const q = g.createLinearGradient(0, b[1], 0, b[1] + 150); q.addColorStop(0, 'rgba(60,34,18,0.4)'); q.addColorStop(1, 'rgba(60,34,18,0)'); g.fillStyle = q; g.fillRect(a[0] + 10, b[1], w - 20, 150); }
+                else { g.fillStyle = '#9a9a9a'; g.fillRect(a[0], a[1] + h / 2 - 4, w, 8); g.strokeStyle = '#303030'; g.lineWidth = 4; g.strokeRect(a[0] - 3, a[1] - 3, w + 6, h + 6); } }
+              // krassen en deukjes van veel gevechten
+              for(let i = 0; i < 190; i++){ const x = 180 + r() * 664, y = 60 + r() * 900, a = (r() - 0.5) * 2.6, l = 8 + r() * 70; g.strokeStyle = K ? (r() < 0.7 ? rgba(236, 240, 246, 0.1 + r() * 0.3) : rgba(20, 18, 17, 0.2 + r() * 0.35)) : rgba(40, 40, 40, 0.3 + r() * 0.4); g.lineWidth = 0.7 + r() * 1.3; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke(); }
+              if(K) for(let i = 0; i < 26; i++){ const x = 200 + r() * 624, y = 80 + r() * 860, rad = 8 + r() * 30, q = g.createRadialGradient(x, y, 0, x, y, rad); q.addColorStop(0, rgba(96, 54, 26, 0.12 + r() * 0.22)); q.addColorStop(1, 'rgba(96,54,26,0)'); g.fillStyle = q; g.fillRect(x - rad, y - rad, rad * 2, rad * 2); }   // roestvlekjes
+              return c; };
+            const kopHuid = tex(tekenKop('kleur')), kopStaal = new THREE.MeshStandardMaterial({map: kopHuid, bumpMap: tex(tekenKop('bump')), bumpScale: 0.02, metalness: 0.88, roughness: 0.4, envMap: zaalSpiegel, envMapIntensity: 1.05, emissive: 0x2c2f35, emissiveMap: kopHuid});
+            const ogen = [-1, 1].map(sx => { const q = vorm(sx * 0.31, 0.16, 0.937), g = new THREE.SphereGeometry(0.05, 10, 8); g.scale(1.5, 0.75, 1); g.translate(q[0], q[1], q[2] - 0.032); return zet(g); });
+            // de kap: opening om het gezicht met een omgeslagen rand, plooien, en een punt die naar achteren hangt
+            const kapG = zet(net(44, 24, (u, v) => { const ph = u * Math.PI * 2, th = 0.98 + v * (Math.PI - 0.98), st = Math.sin(th), ct = Math.cos(th);
+              const R = 1.2 + 0.07 * Math.exp(-v * 26) + 0.035 * Math.sin(ph * 7 + th * 2.5) * sm(0.08, 0.6, v) + 0.018 * Math.sin(ph * 13 - th * 4) * v;
+              let x = st * Math.cos(ph) * R * 1.04, y = st * Math.sin(ph) * R * 1.25 + 0.07, z = ct * R * 1.02 - 0.12;
+              const punt = sm(1.9, Math.PI, th) * Math.max(0, Math.sin(ph) * 0.6 + 0.4); z -= 0.2 * punt; y -= 0.36 * punt;
+              if(y < 0){ const d = -y; y *= 1.1; x *= 1 + 0.14 * d; z -= 0.08 * d * (z < 0 ? 1 : 0.3); }
+              return [x, y, z]; }, 7, 6));
+            const donkerIn = new THREE.SphereGeometry(1.08, 20, 14); donkerIn.scale(0.98, 1.22, 0.8); donkerIn.translate(0, 0.03, -0.22); zet(donkerIn);
+            hang('Head', [[kopStaal, [zet(kopG)]], [stof, [kapG]], [schaduwMat, [donkerIn]], [oogMat, ogen]]); }
+
+          // ── BOVENLIJF: tuniek, schoudermantel, bontkraag, mantelspeld met ketting ──
+          { const TP = new THREE.CatmullRomCurve3([[0.93, 0.176, 0.14], [1.0, 0.163, 0.13], [1.05, 0.153, 0.118], [1.12, 0.154, 0.112], [1.22, 0.168, 0.136], [1.33, 0.188, 0.152], [1.42, 0.19, 0.144], [1.47, 0.15, 0.112], [1.52, 0.085, 0.08]].map(q => new THREE.Vector3(q[1], q[0], q[2])));
+            const lijf = net(40, 34, (u, v) => { const p = TP.getPoint(v), a = u * Math.PI * 2, y = p.y, pl = 1 + 0.022 * Math.sin(a * 12 + Math.sin(y * 20) * 1.5) * (1 - sm(1.18, 1.4, y)) + 0.007 * Math.sin(y * 70 + a * 2); return [Math.sin(a) * p.x * pl, y, Math.cos(a) * p.z * pl + 0.028]; }, 9, 7);
+            hang('Spine1', [[stof, [lijf]]]);
+            const kraag = net(40, 10, (u, v) => { const a = u * Math.PI * 2, w = Math.pow(v, 0.8), pl = 1 + (0.03 * Math.sin(a * 9) + 0.015 * Math.sin(a * 17 + 2)) * v; return [Math.sin(a) * (0.08 + 0.165 * w) * pl, 1.565 - 0.06 * v - 0.065 * v * v + 0.006 * Math.sin(a * 9) * v, Math.cos(a) * (0.082 + 0.125 * w) * pl - 0.012]; }, 8, 3);
+            const vacht = []; for(let i = 0; i < 1700; i++){ const a = r() * Math.PI * 2, rij = r() * 3.2, h = 0.034 + r() * 0.04, g = new THREE.ConeGeometry(0.0055 + r() * 0.0065, h, 4, 1, true); g.translate(0, h / 2, 0); g.rotateX(2.1 + r() * 0.55 + rij * 0.1); g.rotateZ((r() - 0.5) * 0.7); g.rotateY(a);
+              g.translate(Math.sin(a) * (0.13 + rij * 0.03), 1.548 - rij * 0.027 + (r() - 0.5) * 0.016, Math.cos(a) * (0.112 + rij * 0.028) - 0.008); vacht.push(g); }
+            const goud = [bolG(0.118, 1.43, 0.158, 0.036, 1, 1, 0.4), bolG(-0.118, 1.43, 0.158, 0.036, 1, 1, 0.4), bolG(0.118, 1.43, 0.171, 0.014), bolG(-0.118, 1.43, 0.171, 0.014)];
+            for(let i = 0; i <= 12; i++){ const sch = new THREE.TorusGeometry(0.011, 0.0036, 5, 8); if(i % 2) sch.rotateY(Math.PI / 2); sch.translate(-0.09 + 0.18 * i / 12, 1.42 - 0.045 * Math.sin(Math.PI * i / 12), 0.186); goud.push(sch); }
+            hang('Spine2', [[stof, [kraag]], [bont, vacht], [goudD, goud]]);
+            // de mantel: zwaar doek van de schouders tot de enkels, met diepe plooien
+            const mantel = net(46, 22, (u, v) => { const a = (u - 0.5) * 3.5, rad = 0.212 + v * 0.2 + Math.sin(u * Math.PI * 11) * 0.028 * (0.2 + v) + Math.sin(u * Math.PI * 23 + 1) * 0.011 * v; return [Math.sin(a) * rad * 1.14, 1.5 - v * 1.37 + 0.012 * Math.sin(u * 37) * v, -Math.cos(a) * rad * 0.82 - 0.035]; }, 9, 8);
+            hang('Spine2', [[stofDiep, [mantel]]]); }
+
+          // ── RIEM: breed leer met een stalen gesp, een tas en een riemeind ──
+          { const riem = net(32, 2, (u, v) => { const a = u * Math.PI * 2; return [Math.sin(a) * 0.161, 1.02 + v * 0.055, Math.cos(a) * 0.128 + 0.015]; }, 6, 1);
+            const eind = new THREE.BoxGeometry(0.034, 0.15, 0.007); eind.rotateZ(0.12); eind.translate(0.04, 0.96, 0.15); const tas = bolG(-0.158, 0.955, 0.03, 0.05, 0.6, 1.05, 0.95), klep = bolG(-0.172, 0.98, 0.03, 0.04, 0.5, 0.8, 1.0);
+            const gesp = new THREE.TorusGeometry(0.032, 0.008, 6, 4); gesp.rotateZ(Math.PI / 4); gesp.scale(1.15, 1, 0.6); gesp.translate(0, 1.047, 0.147); const pin = new THREE.BoxGeometry(0.06, 0.008, 0.008); pin.translate(0, 1.047, 0.15);
+            hang('Hips', [[leer, [riem, eind, tas, klep]], [staalD, [gesp, pin]]]); }
+
+          // ── PER KANT: schouderplaten, armharnas, rokhelft, beenharnas ──
+          const buis = (sx, pts) => { const g = new THREE.LatheGeometry(pts.map(q => new THREE.Vector2(q[1], q[0])), 20); g.rotateZ(-sx * Math.PI / 2); g.translate(0, 1.438, -0.05); return g; };      // koker langs de arm: [afstand, straal]
+          const koker = (sx, pts, z = 0, diep = 1) => { const g = new THREE.LatheGeometry(pts.map(q => new THREE.Vector2(q[1], q[0])), 20); g.scale(1, 1, diep); g.translate(sx * 0.082, 0, z); return g; };   // koker om het been: [hoogte, straal]
           for(const [zijde, sx] of [['Left', 1], ['Right', -1]]){
-            { const punt = new THREE.ConeGeometry(0.02, 0.08, 8); punt.translate(sx * 0.2, 1.6, -0.03);
-              hang(zijde + 'Shoulder', [[staalD, [bolG(sx * 0.2, 1.5, -0.03, 0.115, 1.25, 0.72, 1.2), bolG(sx * 0.25, 1.465, -0.03, 0.1, 1.2, 0.62, 1.2), bolG(sx * 0.29, 1.43, -0.03, 0.085, 1.1, 0.55, 1.15), punt]]]);
-              hang(zijde + 'Leg', [[staalD, [bolG(sx * 0.08, 0.53, 0.05, 0.075, 1, 1.25, 0.85), bolG(sx * 0.08, 0.455, 0.045, 0.055, 1, 1.1, 0.7)]], [goudMat, [bolG(sx * 0.08, 0.54, 0.105, 0.022, 1, 1, 0.5)]]]);
-              const kap = new THREE.CylinderGeometry(0.052, 0.075, 0.14, 12, 1, true); kap.rotateZ(-sx * Math.PI / 2); kap.translate(sx * 0.59, 1.44, -0.05); const rand = new THREE.TorusGeometry(0.075, 0.008, 5, 12); rand.rotateY(Math.PI / 2); rand.translate(sx * 0.52, 1.44, -0.05);
-              hang(zijde + 'ForeArm', [[staalD, [kap]], [goudMat, [rand]]]); }
-            const rok = new THREE.CylinderGeometry(0.154, 0.225, 0.56, 12, 4, true, sx > 0 ? 0 : Math.PI, Math.PI), P = rok.attributes.position;
-            for(let i = 0; i < P.count; i++){ const a = Math.atan2(P.getZ(i), P.getX(i)), lo = 0.5 - P.getY(i) / 0.56, f = 1 + 0.045 * Math.sin(a * 10) * lo; P.setXYZ(i, P.getX(i) * f, P.getY(i), P.getZ(i) * f * 0.8); } rok.computeVertexNormals(); rok.translate(0, 0.72, 0);
-            const zoom = new THREE.TorusGeometry(0.226, 0.008, 5, 14, Math.PI); zoom.rotateX(Math.PI / 2); zoom.scale(1, 1, 0.8); if(sx < 0) zoom.rotateY(Math.PI); zoom.rotateY(-Math.PI / 2); zoom.translate(0, 0.44, 0);
-            hang(zijde + 'UpLeg', [[stof, [rok]]]);
+            // schouder: drie platen over elkaar, elk met een rand, plus klinknagels
+            { const st = [], rand = [];
+              for(const [R, uit, neer, kant, pm] of [[0.112, 0, 0, 0.35, 1.25], [0.104, 0.05, 0.042, 0.75, 1.2], [0.094, 0.096, 0.092, 1.05, 1.15]]){
+                const zetS = (g) => { g.scale(1.2, 0.8, 1.25); g.rotateZ(-sx * kant); g.translate(sx * (0.19 + uit), 1.455 - neer, -0.045); return g; };
+                st.push(zetS(new THREE.SphereGeometry(R, 24, 10, 0, Math.PI * 2, 0, pm))); const t = new THREE.TorusGeometry(R * Math.sin(pm), 0.0055, 6, 30); t.rotateX(Math.PI / 2); t.translate(0, R * Math.cos(pm), 0); rand.push(zetS(t)); }
+              hang(zijde + 'Shoulder', [[staalD, st], [goudD, rand]]); }
+            // arm: bovenarmplaat, elleboogkap, onderarmplaat, handschoenkap
+            hang(zijde + 'Arm', [[staalD, [buis(sx, [[0.25, 0.05], [0.268, 0.061], [0.33, 0.064], [0.392, 0.058], [0.408, 0.063]])]]]);
+            hang(zijde + 'ForeArm', [[staalD, [bolG(sx * 0.432, 1.438, -0.058, 0.066, 1, 1, 1.05), bolG(sx * 0.432, 1.438, -0.108, 0.05, 0.45, 1, 0.45), buis(sx, [[0.468, 0.052], [0.49, 0.061], [0.56, 0.065], [0.64, 0.056], [0.682, 0.053]])]], [goudD, [buis(sx, [[0.682, 0.055], [0.692, 0.058], [0.702, 0.055]])]]]);
+            hang(zijde + 'Hand', [[staalD, [buis(sx, [[0.69, 0.067], [0.72, 0.059], [0.748, 0.05]]), bolG(sx * 0.795, 1.456, -0.05, 0.046, 1.1, 0.32, 1.0)]]]);
+            // rokhelft aan het bovenbeen (dan kan er nooit een been doorheen), met een gouden zoom
+            { const half = (v0, v1, dik, NV) => net(16, NV, (u, v) => { const a = (sx > 0 ? 0 : Math.PI) + u * Math.PI, lo = v0 + (v1 - v0) * v, pl = (1 + (0.05 * Math.sin(a * 9) + 0.024 * Math.sin(a * 17 + 1)) * lo) * dik; return [Math.sin(a) * (0.158 + lo * 0.088) * pl, 1.0 - lo * 0.57, Math.cos(a) * (0.128 + lo * 0.072) * pl + 0.012]; }, 5, 6 * (v1 - v0));
+              hang(zijde + 'UpLeg', [[stof, [half(0, 1, 1, 10)]], [goudD, [half(0.965, 1, 1.012, 1)]], [staalD, [koker(sx, [[0.585, 0.08], [0.62, 0.09], [0.75, 0.096], [0.88, 0.1]], 0.005)]]]); }
+            // been: knieschijf, scheenplaat met een richel, ijzeren schoen
+            { const richel = new THREE.BoxGeometry(0.012, 0.3, 0.012); richel.rotateY(Math.PI / 4); richel.translate(sx * 0.082, 0.3, 0.064);
+              hang(zijde + 'Leg', [[staalD, [bolG(sx * 0.082, 0.53, 0.04, 0.074, 1, 1.2, 0.95), bolG(sx * 0.082, 0.462, 0.04, 0.06, 1, 1, 0.72), bolG(sx * (0.082 + 0.07), 0.53, 0.01, 0.04, 0.35, 1, 1), koker(sx, [[0.1, 0.052], [0.13, 0.058], [0.22, 0.064], [0.33, 0.072], [0.42, 0.068], [0.47, 0.061], [0.49, 0.066]], -0.008, 1.08), richel]]]);
+              hang(zijde + 'Foot', [[staalD, [bolG(sx * 0.082, 0.05, 0.04, 0.06, 0.95, 0.85, 1.75), bolG(sx * 0.082, 0.085, -0.02, 0.062, 1, 0.8, 1)]]]);
+              hang(zijde + 'ToeBase', [[staalD, [bolG(sx * 0.082, 0.034, 0.125, 0.052, 0.95, 0.66, 1.3)]]]); }
           }
           mdl.scale.set(SM * 1.16, SM, SM * 1.12);                             // iets breder en dieper: een man in harnas, geen slanke pop
           const wortel = new THREE.Group(); wortel.add(mdl); G.add(wortel);
+          // een zachte schaduw onder zijn voeten: daardoor staat hij op de vloer in plaats van erboven te zweven
+          { const c = canvas(128, 128), g = c.getContext('2d'), q = g.createRadialGradient(64, 64, 4, 64, 64, 62); q.addColorStop(0, 'rgba(0,0,0,0.62)'); q.addColorStop(0.55, 'rgba(0,0,0,0.3)'); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect(0, 0, 128, 128);
+            const sch = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.25), new THREE.MeshBasicMaterial({map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false})); sch.rotation.x = -Math.PI / 2; sch.position.y = 0.015; sch.renderOrder = 2; wortel.add(sch); D.schaduw = sch; }
           const mixer = new THREE.AnimationMixer(mdl), clip = (n) => gltf.animations.find(a => a.name === n);
           const idle = mixer.clipAction(clip('idle')), walk = mixer.clipAction(clip('walk')); idle.play(); walk.play(); walk.timeScale = 0.9; walk.setEffectiveWeight(0);
           D.mdl = {wortel, mixer, idle, walk, Ldij: B('LeftUpLeg'), Rdij: B('RightUpLeg'), Lscheen: B('LeftLeg'), Rscheen: B('RightLeg'), Londer: B('LeftForeArm'), Ronder: B('RightForeArm'), hoofd: B('Head'), nek: B('Neck'), Lt: 0.44 * SM};
           D.romp.visible = false;                                            // de pop van losse vormen gaat uit
-        } catch(fout){ console.warn('Doom-model: ' + fout); } }, undefined, (fout) => console.warn('Doom-model niet geladen, de pop blijft: ' + (fout && fout.message)));
+        } catch(fout){ console.warn('Obliterator-model: ' + fout); } }, undefined, (fout) => console.warn('Obliterator-model niet geladen, de pop blijft: ' + (fout && fout.message)));
       }
       // 23 nov (Brian: "zijn voeten gaan door iets geels, hij is nog 6x groter dan mij"). Twee dingen:
       //  · Doom zat te ver naar achteren: zijn knieën en schenen staken door de zitting en het gouden paneel. Hij zit nu
@@ -4689,7 +4785,7 @@ function updateStad(dt, t){
     const pts = new THREE.Points(g, new THREE.PointsMaterial({map: new THREE.CanvasTexture(mc), size: KLEIN ? 28 : 48, transparent: true, opacity: 0.22, depthWrite: false, color: 0xeaf0f4, sizeAttenuation: true}));
     pts.frustumCulled = false; pts.renderOrder = 2; G.add(pts); KASTEEL_ANIM.mist = pts; }
   scene.add(G);
-  tik('Castle Doom');
+  tik('Kasteel van de Obliterator');
 })();
 
 
