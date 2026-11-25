@@ -10698,12 +10698,25 @@ function portaalMoetOpen(){ return PORTAAL.admin !== null ? PORTAAL.admin : Date
 const PORTAAL_KLEIN = /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);   // telefoon of tablet: iets minder rekenwerk
 const PORTAAL_GLSL = [
   'float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }',
-  'float ruis(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y); }',
-  'float fbm(vec2 p){ float v = 0.0, a = 0.5; for(int i = 0; i < ' + (PORTAAL_KLEIN ? 4 : 5) + '; i++){ v += a * ruis(p); p = p * 2.03 + vec2(11.3, 7.1); a *= 0.5; } return v; }',
+  // De wolken, nevels en vlammen zijn allemaal "ruis". Die werd eerst voor elke pixel en elk beeld opnieuw uitgerekend:
+  // 400 ms per beeld als het portaal je hele scherm vult. Nu rekenen we de ruis één keer uit in een plaatje (uRuis, zie
+  // portaalRuis) en lezen we die alleen nog af. Het ziet er hetzelfde uit en is tientallen keren sneller.
+  'uniform sampler2D uRuis; float fbm(vec2 p){ return texture2D(uRuis, p / 16.0).r; }',
   'mat2 draai(float a){ float c = cos(a), s = sin(a); return mat2(c, -s, s, c); }'].join('\n');
+// het ruis-plaatje: vijf lagen vlekken over elkaar (grof naar fijn), zo gemaakt dat de randen op elkaar aansluiten
+function portaalRuis(){
+  const N = 512, d = new Uint8Array(N * N * 4), som = new Float32Array(N * N); let gewicht = 0.5;
+  for(let o = 0; o < 5; o++){ const L = 16 << o, tab = new Float32Array(L * L); for(let i = 0; i < tab.length; i++) tab[i] = Math.random();
+    for(let y = 0; y < N; y++){ const fy = y / N * L, iy = Math.floor(fy), ty = fy - iy, sy = ty * ty * (3 - 2 * ty), y0 = (iy % L) * L, y1 = ((iy + 1) % L) * L;
+      for(let x = 0; x < N; x++){ const fx = x / N * L, ix = Math.floor(fx), tx = fx - ix, sx = tx * tx * (3 - 2 * tx), x0 = ix % L, x1 = (ix + 1) % L;
+        const a = tab[y0 + x0], b = tab[y0 + x1], c = tab[y1 + x0], e = tab[y1 + x1]; som[y * N + x] += gewicht * (a + (b - a) * sx + (c - a) * sy + (a - b - c + e) * sx * sy); } }
+    gewicht *= 0.5; }
+  for(let i = 0; i < N * N; i++){ const v = Math.max(0, Math.min(255, Math.round(som[i] * 255))); d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = v; d[i * 4 + 3] = 255; }
+  const tx = new THREE.DataTexture(d, N, N, THREE.RGBAFormat); tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.magFilter = THREE.LinearFilter; tx.minFilter = THREE.LinearMipmapLinearFilter; tx.generateMipmaps = true; tx.needsUpdate = true; return tx;
+}
 function bouwPortaal(){
   const P = PORTAAL, R = P.r, g = new THREE.Group(); g.position.set(P.x, P.y, P.z);
-  P.uT = {value: 0}; P.uOpen = {value: 0}; P.uFlits = {value: 0}; P.uOog = {value: new THREE.Vector3(0, 0, 1)};
+  P.uRuis = {value: portaalRuis()}; P.uT = {value: 0}; P.uOpen = {value: 0}; P.uFlits = {value: 0}; P.uOog = {value: new THREE.Vector3(0, 0, 1)};
   P.v1 = new THREE.Vector3(); P.v2 = new THREE.Vector3(); P.flits = 0; P.volgende = 1.5;
   const rondje = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const q = c.getContext('2d'), gr = q.createRadialGradient(32, 32, 0, 32, 32, 32);
     gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.25, 'rgba(255,255,255,0.75)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); q.fillStyle = gr; q.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
@@ -10713,7 +10726,7 @@ function bouwPortaal(){
     gr.addColorStop(0, 'rgba(170,120,255,0.55)'); gr.addColorStop(0.5, 'rgba(90,90,255,0.2)'); gr.addColorStop(1, 'rgba(40,40,160,0)'); q.fillStyle = gr; q.fillRect(0, 0, 256, 256);
     const s = new THREE.Mesh(new THREE.PlaneGeometry(R * 4.4, R * 4.4), new THREE.MeshBasicMaterial({map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, side: THREE.DoubleSide})); s.position.z = -R * 0.02; s.renderOrder = 1; g.add(s); P.gloed = s; }
   // ── het gat zelf ──
-  P.mat = new THREE.ShaderMaterial({transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false, uniforms: {uT: P.uT, uOpen: P.uOpen, uFlits: P.uFlits, uOog: P.uOog, uR: {value: R}}, vertexShader: VS,
+  P.mat = new THREE.ShaderMaterial({transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false, uniforms: {uRuis: P.uRuis, uT: P.uT, uOpen: P.uOpen, uFlits: P.uFlits, uOog: P.uOog, uR: {value: R}}, vertexShader: VS,
     fragmentShader: ['varying vec2 vUv; varying vec3 vPlek; uniform float uT; uniform float uOpen; uniform float uFlits; uniform float uR; uniform vec3 uOog;', PORTAAL_GLSL,
       'vec3 sterren(vec2 p, float dicht){ vec2 gg = floor(p * dicht), f = fract(p * dicht) - 0.5; float h = hash(gg);',
       '  float d = length(f + (vec2(hash(gg + 3.1), hash(gg + 7.7)) - 0.5) * 0.6); float s = smoothstep(0.03 + 0.09 * h, 0.0, d) * step(0.7, h);',
@@ -10723,21 +10736,42 @@ function bouwPortaal(){
       '  float rand = 0.93 + 0.11 * (fbm(vec2(cos(a), sin(a)) * 3.0 + uT * 0.12) - 0.5);                 // de rand is gescheurd, niet strak rond',
       '  float rd = rand - r; if(rd < 0.0) discard;',
       '  vec3 k = normalize(uOog - vPlek); vec2 par = -k.xy / max(0.3, abs(k.z));                          // kijkrichting: wat dieper ligt schuift mee',
-      // 1. de ruimte erachter
-      '  vec2 d1 = p + par * 0.30, n1 = draai(uT * 0.015) * d1;',
-      '  float nev = fbm(n1 * 2.2 + vec2(0.0, uT * 0.02)), nev2 = fbm(n1 * 4.6 - uT * 0.015 + 5.0);',
-      '  vec3 c = vec3(0.008, 0.0, 0.025) + vec3(0.36, 0.08, 0.62) * pow(nev, 2.2) * 1.4 + vec3(0.05, 0.35, 0.85) * pow(nev2, 3.0) * 1.2 + vec3(0.95, 0.22, 0.5) * pow(nev * nev2, 2.0) * 1.8;',
-      '  c += sterren(d1, 34.0) * 1.3 + sterren(p + par * 0.5 + 9.0, 80.0) * 0.8 + sterren(p + par * 0.75 + 4.0, 150.0) * 0.5;',
-      // 2. de draaikolk van plasma, sterker naar de rand
-      '  vec2 d2 = p + par * 0.10; float r2 = length(d2), sw = 2.6 / (r2 + 0.25) + uT * 0.3;',
+      // v3 (25 nov, Brian: "nog realistischer, de binnenkant en de buitenkant"). Binnenin, van diep naar dichtbij:
+      // sterren en nevel (gebogen door het zwarte gat) · een ver sterrenstelsel · een planeet met ringen ·
+      // de draaikolk · het zwarte gat met een gloeiende schijf eromheen · de wand van de tunnel
+      '  vec2 d2 = p + par * 0.10; float r2 = length(d2);',
+      '  vec2 d1 = p + par * 0.34; d1 += normalize(d2 + 0.0001) * 0.012 / (r2 * r2 + 0.02);                   // het zwarte gat buigt het licht van wat erachter ligt',
+      '  vec2 n1 = draai(uT * 0.015) * d1;',
+      '  float nev = fbm(n1 * 2.2 + vec2(0.0, uT * 0.02)), nev2 = fbm(n1 * 4.6 - uT * 0.015 + 5.0), nev3 = fbm(n1 * 9.0 + 3.0);',
+      '  vec3 c = vec3(0.006, 0.0, 0.02) + vec3(0.36, 0.08, 0.62) * pow(nev, 2.2) * 1.4 + vec3(0.05, 0.35, 0.85) * pow(nev2, 3.0) * 1.2 + vec3(0.95, 0.22, 0.5) * pow(nev * nev2, 2.0) * 1.8;',
+      '  c *= 0.55 + 0.9 * nev3;                                                                              // donkere stofslierten door de nevel',
+      '  c += sterren(d1, 34.0) * 1.4 + sterren(d1 + par * 0.2 + 9.0, 80.0) * 0.9 + sterren(d1 + par * 0.45 + 4.0, 150.0) * 0.6 + sterren(d1 + par * 0.7 + 2.0, 260.0) * 0.4;',
+      '  { vec2 gp = draai(0.6) * (d1 + par * 0.3 - vec2(-0.5, 0.38)); gp.y *= 2.4; float gr = length(gp), arm = 0.5 + 0.5 * sin(atan(gp.y, gp.x) * 2.0 - gr * 30.0);',
+      '    c += vec3(1.0, 0.9, 0.8) * exp(-gr * 24.0) * 1.8 + vec3(0.5, 0.6, 1.0) * exp(-gr * 9.0) * arm * 0.75; }                 // een ver sterrenstelsel',
+      '  { vec2 pc = d1 + par * 0.22 - vec2(0.46, -0.4); float pr = length(pc) / 0.13; float schuin = pc.y - pc.x * 0.12;       // een planeet met ringen',
+      '    vec2 rg = vec2(pc.x + pc.y * 0.35, schuin * 3.6) / 0.13; float rl = length(rg);',
+      '    float ringen = smoothstep(1.25, 1.32, rl) * smoothstep(2.15, 2.05, rl) * (0.5 + 0.5 * sin(rl * 46.0)) * (0.6 + 0.4 * sin(rl * 13.0));',
+      '    if(pr < 1.0){ float nz = sqrt(1.0 - pr * pr); vec3 n = vec3(pc / 0.13, nz); float licht = clamp(dot(n, normalize(vec3(-0.6, 0.5, 0.45))), 0.0, 1.0);',
+      '      float band = fbm(vec2(pc.x * 6.0 + 2.0, pc.y * 60.0 + fbm(pc * 30.0) * 2.0)); vec3 pk = mix(vec3(0.7, 0.45, 0.28), vec3(0.96, 0.86, 0.66), band);',
+      '      c = pk * (0.03 + 1.15 * licht) + vec3(0.4, 0.55, 1.0) * pow(1.0 - nz, 3.0) * 0.7 * licht; if(schuin < 0.0) c = mix(c, vec3(0.9, 0.8, 0.62), ringen * 0.8); }',
+      '    else c += vec3(0.9, 0.8, 0.62) * ringen * 0.6; }',
+      '  float sw = 2.6 / (r2 + 0.25) + uT * 0.3;',
       '  float pl = fbm(draai(sw) * d2 * 3.4), pl2 = fbm(draai(-sw * 0.6) * d2 * 7.0 + 3.0);',
-      '  float armen = pow(smoothstep(0.38, 0.85, pl), 1.5), buiten = smoothstep(0.18, 0.95, r2);',
-      '  c = c * (1.0 - 0.7 * armen * buiten) + mix(vec3(0.3, 0.12, 0.95), vec3(0.1, 0.7, 1.0), pl2) * armen * buiten * 1.5 + vec3(1.0, 0.88, 1.0) * pow(armen * pl2, 3.0) * 2.4 * buiten;',
-      // 4. rimpels over het vlak
-      '  c *= 0.88 + 0.12 * (sin(r * 52.0 - uT * 2.2 + pl * 7.0) * 0.5 + 0.5) * smoothstep(0.3, 0.9, r);',
-      // 3. het zwarte gat met zijn lichtring
-      '  float lr = r2 * (1.0 + 0.05 * sin(a * 2.0 + uT * 0.5));',
-      '  c = mix(c, vec3(0.0), smoothstep(0.17, 0.115, lr)) + vec3(1.0, 0.82, 0.55) * exp(-pow((lr - 0.178) / 0.016, 2.0)) * 1.9 + vec3(1.0, 0.6, 0.3) * exp(-pow((lr - 0.2) / 0.06, 2.0)) * 0.5 * (0.5 + pl);',
+      '  float armen = pow(smoothstep(0.38, 0.85, pl), 1.5), buiten = smoothstep(0.3, 0.98, r2);',
+      '  c = c * (1.0 - 0.6 * armen * buiten) + mix(vec3(0.3, 0.12, 0.95), vec3(0.1, 0.7, 1.0), pl2) * armen * buiten * 1.4 + vec3(1.0, 0.88, 1.0) * pow(armen * pl2, 3.0) * 2.4 * buiten;',
+      '  c *= 0.9 + 0.1 * (sin(r * 52.0 - uT * 2.2 + pl * 7.0) * 0.5 + 0.5) * smoothstep(0.3, 0.9, r);',
+      // het zwarte gat: een gloeiende schijf van gas die eromheen draait, de helft loopt voor het gat langs
+      '  float lr = r2 * (1.0 + 0.05 * sin(a * 2.0 + uT * 0.5)), gat = smoothstep(0.17, 0.115, lr);',
+      '  vec2 sc = draai(0.5) * d2; sc.y *= 3.6; float sl = length(sc), sa = atan(sc.y, sc.x) + uT * 0.9 + 4.0 / (sl + 0.1);',
+      '  float schijf = smoothstep(0.19, 0.25, sl) * smoothstep(0.66, 0.33, sl) * (0.4 + 0.75 * fbm(vec2(cos(sa), sin(sa)) * (2.0 + sl * 7.0)));',
+      '  vec3 heet = mix(vec3(1.0, 0.42, 0.1), vec3(1.0, 0.94, 0.78), smoothstep(0.62, 0.26, sl)) * schijf * (0.45 + 1.7 * (0.5 + 0.5 * cos(atan(sc.y, sc.x) - 0.4)));',
+      '  float voor = step(sc.y, 0.0);',
+      '  c += heet * (1.0 - voor); c = mix(c, vec3(0.0), gat);',
+      '  c += vec3(1.0, 0.84, 0.58) * exp(-pow((lr - 0.178) / 0.013, 2.0)) * 2.2 + vec3(1.0, 0.6, 0.3) * exp(-pow((lr - 0.2) / 0.05, 2.0)) * 0.35 + heet * voor;',
+      // de wand van de tunnel: het gat heeft dikte, je ziet de binnenkant van de rand aan de overkant
+      '  float wand = smoothstep(0.78, 0.9, length(p + par * 0.08));',
+      '  vec3 wk = mix(vec3(0.04, 0.015, 0.12), vec3(0.5, 0.32, 1.0), fbm(vec2(cos(a), sin(a)) * 5.0 + vec2(r * 9.0 - uT * 1.2, 0.0)));',
+      '  c = mix(c, wk * (0.45 + 1.0 * pl2), wand * 0.88);',
       // de gloeiende rand
       '  c += vec3(0.7, 0.5, 1.0) * exp(-rd * 22.0) * 1.6 + vec3(1.0, 0.75, 0.45) * exp(-rd * 70.0) * 1.5 + vec3(1.0) * exp(-rd * 220.0);',
       '  c += vec3(0.6, 0.7, 1.0) * uFlits * 0.45;',
@@ -10745,20 +10779,23 @@ function bouwPortaal(){
       '}'].join('\n')});
   { const m = new THREE.Mesh(new THREE.CircleGeometry(R, 96), P.mat); m.renderOrder = 2; g.add(m); }
   // ── de onweerskolk: wolken die om het gat draaien, met lichtende scheuren in de lucht ──
-  P.wolkMat = new THREE.ShaderMaterial({transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false, uniforms: {uT: P.uT, uOpen: P.uOpen, uFlits: P.uFlits}, vertexShader: VS,
-    fragmentShader: ['varying vec2 vUv; uniform float uT; uniform float uOpen; uniform float uFlits;', PORTAAL_GLSL,
+  const wolkMat = (zaad, dek, scheur) => new THREE.ShaderMaterial({transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false, uniforms: {uRuis: P.uRuis, uT: P.uT, uOpen: P.uOpen, uFlits: P.uFlits, uZaad: {value: zaad}, uDek: {value: dek}, uScheur: {value: scheur}}, vertexShader: VS,
+    fragmentShader: ['varying vec2 vUv; uniform float uT; uniform float uOpen; uniform float uFlits; uniform float uZaad; uniform float uDek; uniform float uScheur;', PORTAAL_GLSL,
       'void main(){',
-      '  vec2 p = (vUv * 2.0 - 1.0) * 2.7; float r = length(p), sw = 1.9 / r + uT * 0.1; vec2 q = draai(sw) * p;',
+      '  vec2 p = (vUv * 2.0 - 1.0) * 2.7; float r = length(p), sw = 1.9 / r + uT * (0.1 - uZaad * 0.012); vec2 q = draai(sw + uZaad) * p + uZaad * 3.7; float a0 = atan(p.y, p.x);',
       '  float w = fbm(q * 1.5), w2 = fbm(draai(sw * 0.5) * p * 3.3 + 9.0), w3 = fbm(q * 6.5 + 2.0);',
       '  float dicht = smoothstep(0.36, 0.72, w * 0.62 + w2 * 0.38 + w3 * 0.12), binnen = smoothstep(2.7, 1.0, r);',
-      '  vec3 c = mix(vec3(0.07, 0.06, 0.12), vec3(0.44, 0.4, 0.56), w2 * 0.7 + w3 * 0.3);                    // donkere onweerswolk met lichte toppen',
+      '  vec3 c = mix(vec3(0.05, 0.045, 0.1), vec3(0.46, 0.42, 0.58), pow(w2 * 0.7 + w3 * 0.3, 1.4)) * (1.0 - uZaad * 0.07);   // donkere onweerswolk met lichte toppen; lagere lagen zijn donkerder',
       '  c += vec3(0.6, 0.32, 1.0) * pow(binnen, 3.0) * 1.3 * (0.55 + 0.45 * w) + vec3(1.0, 0.7, 0.4) * pow(binnen, 9.0) * 0.9;   // van binnenuit verlicht',
-      '  float sch = pow(1.0 - abs(fbm(q * 2.3 + 20.0) * 2.0 - 1.0), 16.0) * smoothstep(2.0, 1.02, r);            // scheuren in de lucht',
+      '  float sch = pow(1.0 - abs(fbm(q * 2.3 + 20.0) * 2.0 - 1.0), 16.0) * smoothstep(2.0, 1.02, r) * uScheur;   // scheuren in de lucht',
+      '  float boog = pow(1.0 - abs(fbm(vec2(cos(a0), sin(a0)) * 4.0 + vec2(r * 5.0, uT * 1.7)) * 2.0 - 1.0), 24.0) * smoothstep(1.4, 1.0, r) * uScheur;   // vonkbogen die langs de rand springen',
+      '  c += vec3(0.75, 0.85, 1.0) * boog * 2.6;',
       '  c += vec3(0.6, 0.9, 1.0) * sch * 2.4 + vec3(0.7, 0.75, 1.0) * uFlits * (0.35 + 0.65 * binnen);',
-      '  float a = (dicht * 0.93 + sch) * smoothstep(2.7, 1.9, r) * smoothstep(0.84, 1.0, r) * uOpen;',
+      '  float a = (dicht * 0.93 * uDek + sch + boog) * smoothstep(2.7, 1.9, r) * smoothstep(0.84, 1.0, r) * uOpen;',
       '  gl_FragColor = vec4(c, a);',
       '}'].join('\n')});
-  { const m = new THREE.Mesh(new THREE.RingGeometry(R * 0.8, R * 2.7, 128, 1), P.wolkMat); m.position.z = R * 0.012; m.renderOrder = 3; g.add(m); }
+  // drie lagen wolken onder elkaar (elk iets groter, donkerder en trager): als jij loopt schuiven ze langs elkaar, dus het is een dik wolkendek
+  for(const [zaad, dek, scheur, diep, maat] of (PORTAAL_KLEIN ? [[0, 1, 1, 0.012, 1]] : [[3.9, 0.72, 0, 0.17, 1.3], [1.7, 0.82, 0, 0.08, 1.14], [0, 1, 1, 0.012, 1]])){ const m = new THREE.Mesh(new THREE.RingGeometry(R * 0.8, R * 2.7, 128, 1), wolkMat(zaad, dek, scheur)); m.position.z = R * diep; m.scale.set(maat, maat, 1); m.renderOrder = 3; g.add(m); }
   // ── de vonkenring: oranje vonken razen langs de rand en spatten weg ──
   const punten = (N, kleur, maat) => { const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 3), 3));
     const m = new THREE.Points(geo, new THREE.PointsMaterial({color: kleur, map: rondje, size: maat, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false})); m.frustumCulled = false; m.renderOrder = 5; g.add(m); return m; };
@@ -10768,7 +10805,7 @@ function bouwPortaal(){
   P.stof = []; for(let i = 0; i < 420; i++) P.stof.push({a: Math.random() * 6.283, r: 0.3 + Math.random() * 1.6, s: 0.12 + Math.random() * 0.22}); P.stofP = punten(420, 0xa8c8ff, R * 0.014);
   g.visible = false; g.rotation.set(Math.PI / 2, 0, 0); scene.add(g); P.groep = g;                       // plat in de lucht (Brian: "hij moet niet schuin staan")
   // ── de straal vanaf de grond (staat los van de groep, want hij loopt van de stad naar het gat) ──
-  P.straalMat = new THREE.ShaderMaterial({transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending, side: THREE.FrontSide, uniforms: {uT: P.uT, uOpen: P.uOpen, uFlits: P.uFlits},
+  P.straalMat = new THREE.ShaderMaterial({transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending, side: THREE.FrontSide, uniforms: {uRuis: P.uRuis, uT: P.uT, uOpen: P.uOpen, uFlits: P.uFlits},
     vertexShader: 'varying vec2 vUv; varying vec3 vN; varying vec3 vV; void main(){ vUv = uv; vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = normalMatrix * normal; vV = -mv.xyz; gl_Position = projectionMatrix * mv; }',
     fragmentShader: ['varying vec2 vUv; varying vec3 vN; varying vec3 vV; uniform float uT; uniform float uOpen; uniform float uFlits;', PORTAAL_GLSL,
       'void main(){ float f = pow(abs(dot(normalize(vN), normalize(vV))), 1.6);',
@@ -10776,6 +10813,19 @@ function bouwPortaal(){
       '  vec3 c = mix(vec3(0.2, 0.45, 1.0), vec3(0.85, 0.92, 1.0), s * s2 * 2.2);',
       '  gl_FragColor = vec4(c, f * (0.16 + 0.75 * s * s2 + 0.25 * uFlits) * uOpen * smoothstep(0.0, 0.05, vUv.y)); }'].join('\n')});
   P.straal = new THREE.Mesh(new THREE.CylinderGeometry(R * 0.075, 12, P.y, 40, 1, true), P.straalMat); P.straal.position.set(P.x, P.y / 2, P.z); P.straal.renderOrder = 4; P.straal.visible = false; P.straal.frustumCulled = false; scene.add(P.straal);
+  // het lichtgordijn: licht dat vanaf de rand in banen door de wolken omlaag valt
+  P.gordijn = new THREE.Mesh(new THREE.CylinderGeometry(R * 0.92, R * 1.4, P.y * 0.8, 72, 1, true), new THREE.ShaderMaterial({transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, uniforms: {uRuis: P.uRuis, uT: P.uT, uOpen: P.uOpen, uFlits: P.uFlits},
+    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: ['varying vec2 vUv; uniform float uT; uniform float uOpen; uniform float uFlits;', PORTAAL_GLSL,
+      'void main(){ float aa = vUv.x * 6.2832, st = pow(fbm(vec2(cos(aa), sin(aa)) * 7.0 + uT * 0.05), 3.0) * 3.0;',
+      '  gl_FragColor = vec4(mix(vec3(0.45, 0.3, 1.0), vec3(0.6, 0.8, 1.0), st), st * pow(vUv.y, 2.2) * (0.2 + 0.2 * uFlits) * uOpen); }'].join('\n')}));
+  P.gordijn.position.set(P.x, P.y * 0.6, P.z); P.gordijn.renderOrder = 4; P.gordijn.visible = false; P.gordijn.frustumCulled = false; scene.add(P.gordijn);
+  // de gloed die het portaal op de zee en de straten werpt
+  { const c = document.createElement('canvas'); c.width = c.height = 128; const q = c.getContext('2d'), gr = q.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, 'rgba(190,150,255,1)'); gr.addColorStop(0.4, 'rgba(110,90,255,0.5)'); gr.addColorStop(1, 'rgba(60,50,200,0)'); q.fillStyle = gr; q.fillRect(0, 0, 128, 128);
+    P.grond = new THREE.Mesh(new THREE.CircleGeometry(R * 1.7, 64), new THREE.MeshBasicMaterial({map: new THREE.CanvasTexture(c), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false})); P.grond.rotation.x = -Math.PI / 2; P.grond.position.set(P.x, 1.6, P.z); P.grond.renderOrder = 1; P.grond.visible = false; scene.add(P.grond); }
+  // puin: brokken steen die van de stad omhoog worden gezogen en in een spiraal het gat in verdwijnen
+  { const pg = new THREE.BoxGeometry(1, 1, 1), pm = new THREE.MeshLambertMaterial({color: 0x4c4852}); P.puin = [];
+    for(let i = 0; i < (PORTAAL_KLEIN ? 24 : 80); i++){ const m = new THREE.Mesh(pg, pm), s = 3 + Math.random() * 12; m.scale.set(s, s * (0.4 + Math.random() * 0.8), s * (0.5 + Math.random())); m.visible = false; scene.add(m); P.puin.push({m, a: Math.random() * 6.283, r: 40 + Math.random() * R * 0.45, y: Math.random() * P.y, s: 22 + Math.random() * 55, d: 0.3 + Math.random() * 1.5}); } }
   // ── bliksem: drie schichten die af en toe vanaf de rand omlaag slaan (een felle kern en een bredere gloed) ──
   P.schicht = []; const NB = 14;
   for(let i = 0; i < 3; i++){ const maak = (kleur, dekking) => { const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array((NB + 1) * 6), 3)); const idx = []; for(let j = 0; j < NB; j++){ const a = j * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } geo.setIndex(idx);
@@ -10803,8 +10853,8 @@ function updatePortaal(dt, t){
   if(moet && !P.wasOpen){ P.wasOpen = true; zeg('🌀 ER GAAT EEN PORTAAL OPEN IN DE LUCHT!'); try { startOnweer(25); } catch(e) {} }
   if(!moet) P.wasOpen = false;
   P.open = Math.max(0, Math.min(1, P.open + (moet ? 1 : -1) * dt / 9));                                   // 9 seconden: eerst een stip, dan scheurt de lucht open
-  const g = P.groep, zicht = P.open > 0.001; g.visible = zicht; P.straal.visible = zicht && P.open > 0.35;
-  if(!zicht){ for(const b of P.schicht){ b.kern.visible = b.gloed.visible = false; } return; }
+  const g = P.groep, zicht = P.open > 0.001; g.visible = zicht; P.straal.visible = zicht && P.open > 0.35; P.gordijn.visible = zicht && P.open > 0.5; P.grond.visible = zicht;
+  if(!zicht){ for(const b of P.schicht){ b.kern.visible = b.gloed.visible = false; } for(const q of P.puin) q.m.visible = false; return; }
   const e = P.open * P.open * (3 - 2 * P.open), R = P.r;
   g.scale.setScalar(Math.max(0.001, e) * (1 + 0.008 * Math.sin(t * 1.3)));
   camera.getWorldPosition(P.oog); g.updateMatrixWorld(true); P.uOog.value.copy(P.oog); g.worldToLocal(P.uOog.value);
@@ -10821,6 +10871,10 @@ function updatePortaal(dt, t){
   { const A = P.stofP.geometry.attributes.position;
     for(let i = 0; i < P.stof.length; i++){ const v = P.stof[i]; v.r -= dt * v.s; v.a += dt * (0.25 + 0.5 / (v.r + 0.2)); if(v.r < 0.12){ v.r = 1.4 + Math.random() * 0.6; v.a = Math.random() * 6.283; } A.setXYZ(i, Math.cos(v.a) * v.r * R, Math.sin(v.a) * v.r * R, (v.r - 0.12) * 0.22 * R); }
     A.needsUpdate = true; }
+  P.grond.material.opacity = 0.34 * P.open * P.open + 0.3 * P.flits;
+  // puin: hoe hoger, hoe sneller en hoe dichter naar het midden
+  for(const q of P.puin){ const h = q.y / P.y; q.y += q.s * dt * (0.35 + h * 2.2); q.a += dt * (0.12 + 0.7 * h); if(q.y > P.y - 15){ q.y = Math.random() * 220; q.a = Math.random() * 6.283; }
+    const rr = q.r * (1 - 0.82 * h * h); q.m.position.set(P.x + Math.cos(q.a) * rr, q.y, P.z + Math.sin(q.a) * rr); q.m.rotation.x += dt * q.d; q.m.rotation.z += dt * q.d * 0.7; q.m.visible = P.open > 0.7; }
   // bliksem
   P.volgende -= dt; if(P.open > 0.95 && P.volgende <= 0){ P.volgende = 0.5 + Math.random() * 2.6; const vrij = P.schicht.filter(b => b.tijd <= 0); if(vrij.length){ portaalBliksem(vrij[0]); if(Math.random() < 0.35 && vrij[1]) portaalBliksem(vrij[1]); } }
   for(const b of P.schicht){ b.tijd -= dt; const aan = b.tijd > 0 && Math.random() > 0.2; b.kern.visible = aan; b.gloed.visible = aan; }
