@@ -458,7 +458,7 @@ function updateKasteel(dt, t){
     const f = Math.min(1, dt * 2.4); D.yaw += (doelYaw - D.yaw) * f; D.knik += (doelKnik - D.knik) * f;
     D.kop.rotation.set(0, D.yaw, D.knik, 'YZX');
     if(D.mdl){                                                // het echte lijf: sta- en loopanimatie mengen, dan bijdraaien
-      const M = D.mdl, zit = Math.PI / 2 * (1 - e);           // zit = hoek van de bovenbenen (90° = zitten, 0 = staan)
+      if(D.loopU) D.loopU.value = D.w; const M = D.mdl, zit = Math.PI / 2 * (1 - e);           // zit = hoek van de bovenbenen (90° = zitten, 0 = staan)
       M.walk.setEffectiveWeight(D.w); M.idle.setEffectiveWeight(1 - D.w); M.mixer.update(dt);
       M.Ldij.rotateY(zit * 0.07); M.Rdij.rotateY(-zit * 0.07); M.Ldij.rotateX(-zit); M.Rdij.rotateX(-zit); M.Lscheen.rotateX(zit); M.Rscheen.rotateX(zit);        // bovenbenen naar voren, knieën gebogen
       M.Londer.rotateY(-zit * 0.85); M.Ronder.rotateY(zit * 0.85);                                          // zittend: onderarmen naar voren, handen op de dijen
@@ -4285,28 +4285,42 @@ function updateStad(dt, t){
           //    dijplaten, knieschijven, scheenplaten en ijzeren schoenen (was: het kale lijf van de pop)
           //  · een lange zware mantel met diepe plooien, een bontkraag van honderden haarplukken, en een schaduw onder zijn voeten
           const sm = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); }, G2 = (x, c, w) => Math.exp(-Math.pow((x - c) / w, 2));
-          const net = (NU, NV, f, uS = 1, vS = 1) => { const pos = [], uvs = [], idx = [];                      // een lap: f(u, v) geeft het punt
-            for(let j = 0; j <= NV; j++) for(let i = 0; i <= NU; i++){ const q = f(i / NU, j / NV); pos.push(q[0], q[1], q[2]); uvs.push(i / NU * uS, j / NV * vS); }
+          const net = (NU, NV, f, uS = 1, vS = 1) => { const pos = [], uvs = [], idx = [], kl = [];              // een lap: f(u, v) geeft het punt, en als vierde getal hoe licht het daar is (plooi-schaduw)
+            for(let j = 0; j <= NV; j++) for(let i = 0; i <= NU; i++){ const q = f(i / NU, j / NV), s = q[3] === undefined ? 1 : Math.max(0.12, Math.min(1.15, q[3])); pos.push(q[0], q[1], q[2]); uvs.push(i / NU * uS, j / NV * vS); kl.push(s, s, s); }
             for(let j = 0; j < NV; j++) for(let i = 0; i < NU; i++){ const a = j * (NU + 1) + i, b = a + NU + 1; idx.push(a, b, a + 1, a + 1, b, b + 1); }
-            const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2)); g.setIndex(idx); g.computeVertexNormals(); return g; };
+            const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(kl, 3)); g.setIndex(idx); g.computeVertexNormals(); return g; };
           // staal: donker wapenstaal dat de zaal en de vuren spiegelt
           const staalD = harnasBinnen.clone(); staalD.color.setHex(0x80848b); staalD.metalness = 0.9; staalD.roughness = 0.34; staalD.envMapIntensity = 1.25; staalD.side = THREE.DoubleSide;
+          // v4 (25 nov, Brian: "nog veel realistischer"): gesmeed plaatstaal met vlekken, krassen alle kanten op, deukjes en roest in plaats van strepen
+          { const c = canvas(512, 512), g = c.getContext('2d'), ra = (a, b, cc, al) => 'rgba(' + a + ',' + b + ',' + cc + ',' + al + ')'; g.fillStyle = '#9da1a8'; g.fillRect(0, 0, 512, 512);
+            for(let i = 0; i < 90; i++){ const x = r() * 512, y = r() * 512, rad = 20 + r() * 90, q = g.createRadialGradient(x, y, 0, x, y, rad); q.addColorStop(0, r() < 0.6 ? ra(20, 22, 26, 0.08 + r() * 0.16) : ra(255, 255, 255, 0.05 + r() * 0.1)); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect(x - rad, y - rad, rad * 2, rad * 2); }
+            for(let i = 0; i < 26000; i++){ g.fillStyle = r() < 0.5 ? ra(0, 0, 0, r() * 0.12) : ra(255, 255, 255, r() * 0.1); g.fillRect(r() * 512, r() * 512, 1 + r(), 1 + r()); }
+            for(let i = 0; i < 130; i++){ const x = r() * 512, y = r() * 512, a = r() * 6.3, l = 6 + r() * 60; g.strokeStyle = r() < 0.72 ? ra(240, 243, 248, 0.12 + r() * 0.3) : ra(18, 17, 16, 0.2 + r() * 0.3); g.lineWidth = 0.5 + r() * 1.1; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke(); }
+            for(let i = 0; i < 16; i++){ const x = r() * 512, y = r() * 512, rad = 5 + r() * 12, q = g.createRadialGradient(x, y, 0, x, y, rad); q.addColorStop(0, ra(10, 10, 12, 0.5)); q.addColorStop(0.7, ra(10, 10, 12, 0.15)); q.addColorStop(0.85, ra(245, 247, 250, 0.3)); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect(x - rad, y - rad, rad * 2, rad * 2); }
+            for(let i = 0; i < 22; i++){ const x = r() * 512, y = r() * 512, rad = 6 + r() * 22, q = g.createRadialGradient(x, y, 0, x, y, rad); q.addColorStop(0, ra(104, 58, 28, 0.15 + r() * 0.25)); q.addColorStop(1, 'rgba(104,58,28,0)'); g.fillStyle = q; g.fillRect(x - rad, y - rad, rad * 2, rad * 2); }
+            const pt = tex(c); staalD.map = pt; staalD.bumpMap = pt; staalD.bumpScale = 0.012; staalD.roughnessMap = pt; staalD.roughness = 0.6; }
           const staalDonker = staalD.clone(); staalDonker.color.setHex(0x3f4146);
           const goudD = goudMat.clone(); goudD.side = THREE.DoubleSide; goudD.color.setHex(0xb98a3a); goudD.roughness = 0.42; goudD.envMap = zaalSpiegel;
           // wol: fijn geweven (schering en inslag), met een zachte gloed langs de randen zoals echte stof heeft
-          const maakStof = (basis, rand, gloed) => { const c = canvas(256, 256), g = c.getContext('2d'); g.fillStyle = basis; g.fillRect(0, 0, 256, 256);
+          D.loopU = {value: 0}; const maakStof = (basis, rand, gloed, wapper) => { const c = canvas(256, 256), g = c.getContext('2d'); g.fillStyle = basis; g.fillRect(0, 0, 256, 256);
             for(let x = 0; x < 256; x += 2){ g.fillStyle = 'rgba(0,0,0,' + (0.06 + r() * 0.1) + ')'; g.fillRect(x, 0, 1, 256); } for(let y = 0; y < 256; y += 2){ g.fillStyle = 'rgba(0,0,0,' + (0.04 + r() * 0.1) + ')'; g.fillRect(0, y, 256, 1); }
             for(let i = 0; i < 5000; i++){ g.fillStyle = r() < 0.55 ? 'rgba(0,0,0,' + (0.04 + r() * 0.12) + ')' : 'rgba(255,170,150,' + (0.02 + r() * 0.05) + ')'; g.fillRect(r() * 256, r() * 256, 1 + r() * 2, 1); }
             for(let i = 0; i < 14; i++){ const x = r() * 256, y = r() * 256, rad = 20 + r() * 50, q = g.createRadialGradient(x, y, 0, x, y, rad); q.addColorStop(0, 'rgba(0,0,0,' + (0.08 + r() * 0.1) + ')'); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect(x - rad, y - rad, rad * 2, rad * 2); }
-            const t = tex(c), m = new THREE.MeshStandardMaterial({map: t, bumpMap: t, bumpScale: 0.01, roughness: 0.96, side: THREE.DoubleSide, emissive: new THREE.Color(gloed)});
-            m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <tonemapping_fragment>', 'gl_FragColor.rgb += vec3(' + rand + ') * pow(1.0 - abs(dot(normalize(normal), normalize(vViewPosition))), 3.0);\n#include <tonemapping_fragment>'); };
+            const t = tex(c), m = new THREE.MeshStandardMaterial({map: t, bumpMap: t, bumpScale: 0.01, roughness: 0.96, side: THREE.DoubleSide, vertexColors: true, emissive: new THREE.Color(gloed)});
+            m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <tonemapping_fragment>', 'gl_FragColor.rgb += vec3(' + rand + ') * pow(1.0 - abs(dot(normalize(normal), normalize(vViewPosition))), 3.0);\n#include <tonemapping_fragment>');
+              // de mantel leeft: hij deint zacht en waait naar achteren als hij loopt (hoe lager aan de mantel, hoe meer)
+              if(wapper){ sh.uniforms.uTijd = KASTEEL_ANIM.doekTijd || {value: 0}; sh.uniforms.uLoop = D.loopU; sh.vertexShader = 'uniform float uTijd; uniform float uLoop;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n float hh = clamp((1.5 - position.y) / 1.37, 0.0, 1.0); hh *= hh; transformed.z += (sin(uTijd * 1.4 + position.x * 7.0) * 0.016 + sin(uTijd * 0.6 + position.x * 3.0) * 0.011) * hh - uLoop * 0.3 * hh; transformed.x += sin(uTijd * 1.1 + position.y * 4.0) * 0.007 * hh;'); } };
             return m; };
-          const stof = maakStof('#520d11', '0.2, 0.045, 0.04', 0x100303), stofDiep = maakStof('#3a090c', '0.14, 0.03, 0.03', 0x0a0202), schaduwMat = new THREE.MeshBasicMaterial({color: 0x070304});
+          const stof = maakStof('#520d11', '0.2, 0.045, 0.04', 0x100303), stofDiep = maakStof('#42090d', '0.14, 0.03, 0.03', 0x0a0202, true), schaduwMat = new THREE.MeshBasicMaterial({color: 0x070304});
           const leer = new THREE.MeshStandardMaterial({color: 0x3a2516, roughness: 0.7, side: THREE.DoubleSide, emissive: 0x070402});
           const bont = (() => { const c = canvas(64, 128), g = c.getContext('2d'), q = g.createLinearGradient(0, 0, 0, 128); q.addColorStop(0, '#74665a'); q.addColorStop(0.4, '#40362e'); q.addColorStop(1, '#17120f'); g.fillStyle = q; g.fillRect(0, 0, 64, 128);
             for(let i = 0; i < 500; i++){ g.fillStyle = r() < 0.5 ? 'rgba(0,0,0,' + (r() * 0.3) + ')' : 'rgba(230,215,190,' + (r() * 0.18) + ')'; g.fillRect(r() * 64, r() * 128, 1, 6 + r() * 30); }
             return new THREE.MeshStandardMaterial({map: tex(c), roughness: 1, side: THREE.DoubleSide, emissive: 0x0b0907}); })();
-          const huid = staalDonker.clone(); huid.skinning = true; const scharnier = staalD.clone(); scharnier.skinning = true; scharnier.color.setHex(0x2c2d31);
+          const huid = staalDonker.clone(); huid.skinning = true;
+          // onder de platen draagt hij een maliënkolder: duizenden ijzeren ringetjes, die je ziet tussen de platen door
+          { const c = canvas(64, 64), g = c.getContext('2d'); g.fillStyle = '#131416'; g.fillRect(0, 0, 64, 64);
+            for(let j = -1; j <= 8; j++) for(let i = -1; i <= 8; i++){ const x = i * 8 + (j & 1 ? 4 : 0), y = j * 8 + 4; g.strokeStyle = '#7d828a'; g.lineWidth = 1.7; g.beginPath(); g.arc(x, y, 3.7, 0, 7); g.stroke(); g.strokeStyle = '#e6e9ee'; g.lineWidth = 0.8; g.beginPath(); g.arc(x, y, 3.7, 3.6, 5.4); g.stroke(); }
+            const mt = tex(c); mt.repeat.set(44, 44); huid.map = mt; huid.bumpMap = mt; huid.bumpScale = 0.02; huid.roughnessMap = null; huid.color.setHex(0x9a9da3); huid.metalness = 0.78; huid.roughness = 0.5; } const scharnier = staalD.clone(); scharnier.skinning = true; scharnier.color.setHex(0x2c2d31);
           mdl.traverse((o) => { if(o.isSkinnedMesh){ o.material = /Joints/.test(o.name) ? scharnier : huid; o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; } });
           mdl.updateMatrixWorld(true);
           const hang = (bot, delen) => { const gr = new THREE.Group(); for(const [mat, geos] of delen){ if(!geos.length) continue; const m = new THREE.Mesh(voegSamen(geos.map(g => g.index ? g.toNonIndexed() : g)), mat); m.castShadow = true; m.receiveShadow = true; gr.add(m); } mdl.add(gr); gr.updateMatrixWorld(true); B(bot).attach(gr); return gr; };
@@ -4368,29 +4382,29 @@ function updateStad(dt, t){
               let x = st * Math.cos(ph) * R * 1.04, y = st * Math.sin(ph) * R * 1.25 + 0.07, z = ct * R * 1.02 - 0.12;
               const punt = sm(1.9, Math.PI, th) * Math.max(0, Math.sin(ph) * 0.6 + 0.4); z -= 0.2 * punt; y -= 0.36 * punt;
               if(y < 0){ const d = -y; y *= 1.1; x *= 1 + 0.14 * d; z -= 0.08 * d * (z < 0 ? 1 : 0.3); }
-              return [x, y, z]; }, 7, 6));
+              return [x, y, z, (0.84 + 0.2 * Math.sin(ph * 7 + th * 2.5) * sm(0.08, 0.6, v)) * (0.8 + 0.2 * Math.max(0, Math.sin(ph)))]; }, 7, 6));
             const donkerIn = new THREE.SphereGeometry(1.08, 20, 14); donkerIn.scale(0.98, 1.22, 0.8); donkerIn.translate(0, 0.03, -0.22); zet(donkerIn);
             hang('Head', [[kopStaal, [zet(kopG)]], [stof, [kapG]], [schaduwMat, [donkerIn]], [oogMat, ogen]]); }
 
           // ── BOVENLIJF: tuniek, schoudermantel, bontkraag, mantelspeld met ketting ──
           { const TP = new THREE.CatmullRomCurve3([[0.93, 0.176, 0.14], [1.0, 0.163, 0.13], [1.05, 0.153, 0.118], [1.12, 0.154, 0.112], [1.22, 0.168, 0.136], [1.33, 0.188, 0.152], [1.42, 0.19, 0.144], [1.47, 0.15, 0.112], [1.52, 0.085, 0.08]].map(q => new THREE.Vector3(q[1], q[0], q[2])));
-            const lijf = net(40, 34, (u, v) => { const p = TP.getPoint(v), a = u * Math.PI * 2, y = p.y, pl = 1 + 0.022 * Math.sin(a * 12 + Math.sin(y * 20) * 1.5) * (1 - sm(1.18, 1.4, y)) + 0.007 * Math.sin(y * 70 + a * 2); return [Math.sin(a) * p.x * pl, y, Math.cos(a) * p.z * pl + 0.028]; }, 9, 7);
+            const lijf = net(40, 34, (u, v) => { const p = TP.getPoint(v), a = u * Math.PI * 2, y = p.y, pl = 1 + 0.022 * Math.sin(a * 12 + Math.sin(y * 20) * 1.5) * (1 - sm(1.18, 1.4, y)) + 0.007 * Math.sin(y * 70 + a * 2); return [Math.sin(a) * p.x * pl, y, Math.cos(a) * p.z * pl + 0.028, (0.86 + 0.2 * Math.sin(a * 12 + Math.sin(y * 20) * 1.5) * (1 - sm(1.18, 1.4, y))) * (1 - 0.4 * sm(1.36, 1.5, y)) * (0.74 + 0.26 * Math.abs(Math.cos(a))) * (0.8 + 0.2 * sm(1.0, 1.12, y) + 0.0)]; }, 9, 7);
             hang('Spine1', [[stof, [lijf]]]);
-            const kraag = net(40, 10, (u, v) => { const a = u * Math.PI * 2, w = Math.pow(v, 0.8), pl = 1 + (0.03 * Math.sin(a * 9) + 0.015 * Math.sin(a * 17 + 2)) * v; return [Math.sin(a) * (0.08 + 0.165 * w) * pl, 1.565 - 0.06 * v - 0.065 * v * v + 0.006 * Math.sin(a * 9) * v, Math.cos(a) * (0.082 + 0.125 * w) * pl - 0.012]; }, 8, 3);
+            const kraag = net(40, 10, (u, v) => { const a = u * Math.PI * 2, w = Math.pow(v, 0.8), pl = 1 + (0.03 * Math.sin(a * 9) + 0.015 * Math.sin(a * 17 + 2)) * v; return [Math.sin(a) * (0.08 + 0.165 * w) * pl, 1.565 - 0.06 * v - 0.065 * v * v + 0.006 * Math.sin(a * 9) * v, Math.cos(a) * (0.082 + 0.125 * w) * pl - 0.012, (0.84 + 0.2 * Math.sin(a * 9) * v) * (0.55 + 0.45 * sm(0.1, 0.6, v))]; }, 8, 3);
             const vacht = []; for(let i = 0; i < 1700; i++){ const a = r() * Math.PI * 2, rij = r() * 3.2, h = 0.034 + r() * 0.04, g = new THREE.ConeGeometry(0.0055 + r() * 0.0065, h, 4, 1, true); g.translate(0, h / 2, 0); g.rotateX(2.1 + r() * 0.55 + rij * 0.1); g.rotateZ((r() - 0.5) * 0.7); g.rotateY(a);
               g.translate(Math.sin(a) * (0.13 + rij * 0.03), 1.548 - rij * 0.027 + (r() - 0.5) * 0.016, Math.cos(a) * (0.112 + rij * 0.028) - 0.008); vacht.push(g); }
             const goud = [bolG(0.118, 1.43, 0.158, 0.036, 1, 1, 0.4), bolG(-0.118, 1.43, 0.158, 0.036, 1, 1, 0.4), bolG(0.118, 1.43, 0.171, 0.014), bolG(-0.118, 1.43, 0.171, 0.014)];
             for(let i = 0; i <= 12; i++){ const sch = new THREE.TorusGeometry(0.011, 0.0036, 5, 8); if(i % 2) sch.rotateY(Math.PI / 2); sch.translate(-0.09 + 0.18 * i / 12, 1.42 - 0.045 * Math.sin(Math.PI * i / 12), 0.186); goud.push(sch); }
             hang('Spine2', [[stof, [kraag]], [bont, vacht], [goudD, goud]]);
             // de mantel: zwaar doek van de schouders tot de enkels, met diepe plooien
-            const mantel = net(46, 22, (u, v) => { const a = (u - 0.5) * 3.5, rad = 0.212 + v * 0.2 + Math.sin(u * Math.PI * 11) * 0.028 * (0.2 + v) + Math.sin(u * Math.PI * 23 + 1) * 0.011 * v; return [Math.sin(a) * rad * 1.14, 1.5 - v * 1.37 + 0.012 * Math.sin(u * 37) * v, -Math.cos(a) * rad * 0.82 - 0.035]; }, 9, 8);
+            const mantel = net(46, 22, (u, v) => { const a = (u - 0.5) * 3.5, rad = 0.212 + v * 0.2 + Math.sin(u * Math.PI * 11) * 0.028 * (0.2 + v) + Math.sin(u * Math.PI * 23 + 1) * 0.011 * v; return [Math.sin(a) * rad * (1.14 + 0.3 * sm(0, 0.35, v)), 1.5 - v * 1.37 + 0.012 * Math.sin(u * 37) * v, -Math.cos(a) * rad * (0.82 + 0.14 * sm(0, 0.35, v)) - 0.035, (0.74 + 0.3 * Math.sin(u * Math.PI * 11) * Math.min(1, 0.25 + v)) * (1 - 0.3 * sm(0.78, 1, v)) * (0.7 + 0.3 * sm(0, 0.12, v))]; }, 9, 8);
             hang('Spine2', [[stofDiep, [mantel]]]); }
 
           // ── RIEM: breed leer met een stalen gesp, een tas en een riemeind ──
           { const riem = net(32, 2, (u, v) => { const a = u * Math.PI * 2; return [Math.sin(a) * 0.161, 1.02 + v * 0.055, Math.cos(a) * 0.128 + 0.015]; }, 6, 1);
             const eind = new THREE.BoxGeometry(0.034, 0.15, 0.007); eind.rotateZ(0.12); eind.translate(0.04, 0.96, 0.15); const tas = bolG(-0.158, 0.955, 0.03, 0.05, 0.6, 1.05, 0.95), klep = bolG(-0.172, 0.98, 0.03, 0.04, 0.5, 0.8, 1.0);
             const gesp = new THREE.TorusGeometry(0.032, 0.008, 6, 4); gesp.rotateZ(Math.PI / 4); gesp.scale(1.15, 1, 0.6); gesp.translate(0, 1.047, 0.147); const pin = new THREE.BoxGeometry(0.06, 0.008, 0.008); pin.translate(0, 1.047, 0.15);
-            hang('Hips', [[leer, [riem, eind, tas, klep]], [staalD, [gesp, pin]]]); }
+            hang('Hips', [[leer, [eind, tas, klep, riem]], [staalD, [gesp, pin]]]); }
 
           // ── PER KANT: schouderplaten, armharnas, rokhelft, beenharnas ──
           const buis = (sx, pts) => { const g = new THREE.LatheGeometry(pts.map(q => new THREE.Vector2(q[1], q[0])), 20); g.rotateZ(-sx * Math.PI / 2); g.translate(0, 1.438, -0.05); return g; };      // koker langs de arm: [afstand, straal]
@@ -4407,7 +4421,7 @@ function updateStad(dt, t){
             hang(zijde + 'ForeArm', [[staalD, [bolG(sx * 0.432, 1.438, -0.058, 0.066, 1, 1, 1.05), bolG(sx * 0.432, 1.438, -0.108, 0.05, 0.45, 1, 0.45), buis(sx, [[0.468, 0.052], [0.49, 0.061], [0.56, 0.065], [0.64, 0.056], [0.682, 0.053]])]], [goudD, [buis(sx, [[0.682, 0.055], [0.692, 0.058], [0.702, 0.055]])]]]);
             hang(zijde + 'Hand', [[staalD, [buis(sx, [[0.69, 0.067], [0.72, 0.059], [0.748, 0.05]]), bolG(sx * 0.795, 1.456, -0.05, 0.046, 1.1, 0.32, 1.0)]]]);
             // rokhelft aan het bovenbeen (dan kan er nooit een been doorheen), met een gouden zoom
-            { const half = (v0, v1, dik, NV) => net(16, NV, (u, v) => { const a = (sx > 0 ? 0 : Math.PI) + u * Math.PI, lo = v0 + (v1 - v0) * v, pl = (1 + (0.05 * Math.sin(a * 9) + 0.024 * Math.sin(a * 17 + 1)) * lo) * dik; return [Math.sin(a) * (0.158 + lo * 0.088) * pl, 1.0 - lo * 0.57, Math.cos(a) * (0.128 + lo * 0.072) * pl + 0.012]; }, 5, 6 * (v1 - v0));
+            { const half = (v0, v1, dik, NV) => net(16, NV, (u, v) => { const a = (sx > 0 ? 0 : Math.PI) + u * Math.PI, lo = v0 + (v1 - v0) * v, pl = (1 + (0.05 * Math.sin(a * 9) + 0.024 * Math.sin(a * 17 + 1)) * lo) * dik; return [Math.sin(a) * (0.158 + lo * 0.088) * pl, 1.0 - lo * 0.57, Math.cos(a) * (0.128 + lo * 0.072) * pl + 0.012, (0.8 + 0.3 * Math.sin(a * 9) * lo) * (1 - 0.32 * sm(0.72, 1, lo)) * (0.62 + 0.38 * sm(0, 0.14, lo))]; }, 5, 6 * (v1 - v0));
               hang(zijde + 'UpLeg', [[stof, [half(0, 1, 1, 10)]], [goudD, [half(0.965, 1, 1.012, 1)]], [staalD, [koker(sx, [[0.585, 0.08], [0.62, 0.09], [0.75, 0.096], [0.88, 0.1]], 0.005)]]]); }
             // been: knieschijf, scheenplaat met een richel, ijzeren schoen
             { const richel = new THREE.BoxGeometry(0.012, 0.3, 0.012); richel.rotateY(Math.PI / 4); richel.translate(sx * 0.082, 0.3, 0.064);
