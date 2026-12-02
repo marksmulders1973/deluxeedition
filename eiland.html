@@ -5528,6 +5528,7 @@ function verdiepingen(geb){
         op: new THREE.MeshStandardMaterial({map: T.op, alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.55}),
         bril: heeftBril ? std({map: _tex(d + 'bril.png'), alphaTest: 0.3, side: THREE.DoubleSide, roughness: 0.2, metalness: 0.3}, 1) : null
       };
+      M.body.userData.lijf = true;   // (de kleren: die worden blauw bij een agent)
       g.scene.traverse(o => {
         if(!o.isMesh) return;
         const kiesMat = (m) => /glasses/i.test(m.name) && M.bril ? M.bril : (/opacity|hair|lash/i.test(m.name) ? M.op : (/head|face/i.test(m.name) ? M.head : M.body));
@@ -5843,19 +5844,20 @@ function verdiepingen(geb){
   function laadLoopAnims(){
     if(STRAAT.laden) return STRAAT.laden;
     const L = new THREE.GLTFLoader(), laad = (u) => new Promise((ok, fout) => L.load(u, ok, undefined, fout));
-    return (STRAAT.laden = Promise.all([laad('speler/anim/m_walk_neutral_01.glb'), laad('speler/anim/m_idle_neutral_01.glb'), BINNEN.laadMensen()])
-      .then(([lopen, stil]) => { STRAAT.anim = {lopen: lopen.animations[0], stil: stil.animations[0]}; })
+    return (STRAAT.laden = Promise.all([laad('speler/anim/m_walk_neutral_01.glb'), laad('speler/anim/m_idle_neutral_01.glb'), BINNEN.laadMensen(), laad('speler/anim/m_run_neutral_01.glb').catch(() => null)])
+      .then(([lopen, stil, , rennen]) => { STRAAT.anim = {lopen: lopen.animations[0], stil: stil.animations[0], rennen: rennen ? rennen.animations[0] : null}; })
       .catch(e => { console.warn('loop-bewegingen niet geladen', e); }));
   }
   // de opgenomen bewegingen passend maken voor dit mens (elk mens is net anders van lengte)
   function clipsVoor(model){
     if(model.clips) return model.clips;
     const wortel = model.scene.getObjectByName('Bip01'), uit = {snelheid: 1.3};
-    for(const naam of ['lopen', 'stil']){
-      const clip = STRAAT.anim[naam], tracks = [];
+    for(const naam of ['lopen', 'stil', 'rennen']){
+      const clip = STRAAT.anim[naam], tracks = []; if(!clip) continue;
       const wp = clip.tracks.find(t => t.name === 'Bip01.position');
       const schaal = wp && wortel ? wortel.position.y / wp.values[1] : 1;
       if(naam === 'lopen' && wp){ const n = wp.values.length / 3, v = Math.abs(wp.values[(n - 1) * 3 + 2] - wp.values[2]) / clip.duration * schaal; if(v > 0.5 && v < 3) uit.snelheid = v; }
+      if(naam === 'rennen'){ uit.renSnelheid = 3.5; if(wp){ const n = wp.values.length / 3, v = Math.abs(wp.values[(n - 1) * 3 + 2] - wp.values[2]) / clip.duration * schaal; if(v > 1.5 && v < 9) uit.renSnelheid = v; } }
       for(const t of clip.tracks){
         const punt = t.name.lastIndexOf('.'), bot = t.name.slice(0, punt), eig = t.name.slice(punt + 1);
         if(!model.scene.getObjectByName(bot)) continue;
@@ -5880,16 +5882,34 @@ function verdiepingen(geb){
     g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
     return (_vlekMat = new THREE.MeshBasicMaterial({map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2}));
   }
-  function maakWandelaar(model){
+  const _polMats = new Map();
+  function polMat(m){ if(!_polMats.has(m)){ const c = m.clone(); c.skinning = true; c.color = new THREE.Color(0x3d5296); _polMats.set(m, c); } return _polMats.get(m); }
+  function maakPet(){
+    const g = new THREE.Group(), blauw = new THREE.MeshStandardMaterial({color: 0x151d3a, roughness: 0.7}), goud = new THREE.MeshStandardMaterial({color: 0xd9b23a, metalness: 0.8, roughness: 0.3});
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.098, 0.055, 18), blauw); band.position.y = 0.2; g.add(band);
+    const top = new THREE.Mesh(new THREE.CylinderGeometry(0.128, 0.105, 0.035, 18), blauw); top.position.y = 0.243; g.add(top);
+    const klep = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.012, 0.085), new THREE.MeshStandardMaterial({color: 0x08090c, roughness: 0.35})); klep.position.set(0, 0.176, 0.12); klep.rotation.x = 0.18; g.add(klep);
+    const embleem = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.035, 0.008), goud); embleem.position.set(0, 0.212, 0.1); g.add(embleem);
+    return g;
+  }
+  function maakWandelaar(model, politie){
     const kloon = THREE.SkeletonUtils.clone(model.scene);
     const bron = [], doel = [];
     model.scene.traverse(o => { if(o.isSkinnedMesh) bron.push(o); }); kloon.traverse(o => { if(o.isSkinnedMesh) doel.push(o); });
-    doel.forEach((o, i) => { o.material = bron[i]._levend; o.castShadow = false; o.receiveShadow = true; o.frustumCulled = false; });
+    const uniform = (m) => politie && m.userData && m.userData.lijf ? polMat(m) : m;
+    doel.forEach((o, i) => { const m = bron[i]._levend; o.material = Array.isArray(m) ? m.map(uniform) : uniform(m); o.castShadow = false; o.receiveShadow = true; o.frustumCulled = false; });
     const KB = {};
     kloon.traverse(o => { if(o.isBone){ KB[o.name] = o; if(model.rust[o.name]){ o.quaternion.copy(model.rust[o.name]); o.position.copy(model.rustPos[o.name]); } } });
     kloon.position.set(0, 0, 0); kloon.rotation.set(0, 0, 0);
+    if(politie && KB['Bip01_Head']){   // de pet: op het hoofd, recht omhoog (uitgerekend in de rust-stand)
+      const h = KB['Bip01_Head']; kloon.updateMatrixWorld(true);
+      const pet = maakPet(), hp = h.getWorldPosition(new THREE.Vector3()), sc = h.getWorldScale(new THREE.Vector3());
+      pet.position.copy(h.worldToLocal(hp.clone().add(new THREE.Vector3(0, -0.02, 0.015)))); pet.quaternion.copy(h.getWorldQuaternion(new THREE.Quaternion()).invert()); pet.scale.set(1 / sc.x, 1 / sc.y, 1 / sc.z);
+      h.add(pet);
+    }
     const mixer = new THREE.AnimationMixer(kloon), C = clipsVoor(model);
     const lopen = mixer.clipAction(C.lopen), stil = mixer.clipAction(C.stil);
+    const rennen = C.rennen ? mixer.clipAction(C.rennen) : null; if(rennen){ rennen.play(); rennen.setEffectiveWeight(0); }
     lopen.play(); stil.play(); stil.setEffectiveWeight(0); lopen.time = Math.random() * C.lopen.duration; stil.time = Math.random() * C.stil.duration;
     // waar staan de voeten? (zo staat hij precies op de stoep)
     mixer.update(0); kloon.updateMatrixWorld(true);
@@ -5899,7 +5919,7 @@ function verdiepingen(geb){
     kloon.position.set(-bekken.x, -laagste + 0.03, -bekken.z);
     const groep = new THREE.Group(); groep.add(kloon);
     const vlek = new THREE.Mesh(new THREE.CircleGeometry(0.42, 16), vlekMat()); vlek.rotation.x = -Math.PI / 2; vlek.position.y = 0.012; groep.add(vlek);
-    return {groep, mixer, lopen, stil, klipSnelheid: C.snelheid, hoofd: KB['Bip01_Head'], KB, model, kijkHoek: 0, kijker: Math.random() < 0.6, v: 0, rot: null, knip: 0, knipKlok: 1 + Math.random() * 3};
+    return {groep, mixer, lopen, stil, rennen, renSnelheid: C.renSnelheid || 3.5, klipSnelheid: C.snelheid, hoofd: KB['Bip01_Head'], KB, model, kijkHoek: 0, kijker: Math.random() < 0.6, v: 0, rot: null, knip: 0, knipKlok: 1 + Math.random() * 3};
   }
   // waar ben je na s meter lopen om het blok (d meter vanaf de stoeprand)?
   const _plek = {x: 0, z: 0, dx: 0, dz: 1, P: 1};
@@ -5941,6 +5961,67 @@ function verdiepingen(geb){
     return null;
   }
   const _wq = new THREE.Quaternion(), _wa = new THREE.Vector3(), _wr = new THREE.Quaternion();
+  // ═════ POLITIE (Brian 2 dec 2026: "als je 1 bounty lvl hebt komt de politie achter je aan") ═════
+  // Vanaf bounty level 1 komen er agenten: dezelfde echte mensen, maar in een blauw uniform met een pet.
+  // Hoe hoger je bounty, hoe meer agenten (level 1 = twee, tot en met vijf). Ze rennen recht op je af,
+  // overal: over de stoep, de straat en het strand. Om een gebouw lopen ze heen, het water gaan ze niet in.
+  // Pakken ze je, dan word je teruggezet op het strand en is je bounty weer 0. Schiet je een agent neer,
+  // dan gaat je bounty omhoog en komt er een nieuwe bij.
+  STRAAT.politie = [];
+  const grondOp = (x, z, y) => { const a = hoogteOp(x, z), b = stadGrond(x, z, y); return b === null || b === undefined ? a : Math.max(a, b); };
+  BINNEN.politieWeg = () => { for(const w of STRAAT.politie) scene.remove(w.groep); STRAAT.politie.length = 0; };
+  function updateAgenten(dt, px, pz, tonen){
+    const P = STRAAT.politie, lvl = typeof bountyLvl === 'number' ? bountyLvl : 0;
+    if(lvl < 1){ if(P.length) BINNEN.politieWeg(); return; }
+    STRAAT.polKlok = (STRAAT.polKlok || 0) - dt;
+    if(tonen && P.length < Math.min(5, 1 + lvl) && STRAAT.polKlok <= 0){   // er komt er een bij, een eind verderop
+      STRAAT.polKlok = 1.2;
+      for(let poging = 0; poging < 12; poging++){
+        const a = Math.random() * 6.283, d = 28 + Math.random() * 18, x = px + Math.cos(a) * d, z = pz + Math.sin(a) * d, gr = grondOp(x, z, spelerY);
+        if(gr < -0.3 || Math.abs(gr - spelerY) > 5 || stadBotst(x, z, gr)) continue;
+        try {
+          const w = Object.assign(maakWandelaar(mensModellen[Math.floor(Math.random() * mensModellen.length)], true), {politie: true, x, z, y: gr, rot: Math.atan2(px - x, pz - z), v: 0, ox: 0, oz: 0});
+          w.groep.position.set(x, gr, z); scene.add(w.groep); P.push(w);
+        } catch(e){ console.warn('agent niet gemaakt', e); }
+        break;
+      }
+    }
+    for(let i = P.length - 1; i >= 0; i--){
+      const w = P[i];
+      if(w.weg){ scene.remove(w.groep); P.splice(i, 1); continue; }
+      w.groep.visible = tonen; if(!tonen) continue;
+      w.x += w.ox || 0; w.z += w.oz || 0; w.ox = 0; w.oz = 0;   // (de duw van een klap telt gewoon bij zijn plek op)
+      let tx = px - w.x, tz = pz - w.z; const afst = Math.hypot(tx, tz) || 1; tx /= afst; tz /= afst;
+      if(afst > 95){ w.weg = true; continue; }                  // te ver achterop: er komt een nieuwe dichterbij
+      const bezig = w.wankel !== undefined || w.val !== undefined;
+      w.v += ((bezig || afst < 1.05 ? 0 : 6.4) - w.v) * Math.min(1, dt * 4);
+      if(!bezig){
+        if(w.v > 0.05){
+          const st = w.v * dt; let nx = w.x + tx * st, nz = w.z + tz * st;
+          for(const o of P) if(o !== w){ const ex = nx - o.x, ez = nz - o.z, e = Math.hypot(ex, ez); if(e < 0.9 && e > 0.001){ nx += ex / e * (0.9 - e) * 0.5; nz += ez / e * (0.9 - e) * 0.5; } }   // niet door elkaar heen
+          const vrij = (x, z) => { const g = grondOp(x, z, w.y); return g > -0.45 && g - w.y < 1.2 && !stadBotst(x, z, w.y); };
+          if(vrij(nx, nz)){ w.x = nx; w.z = nz; }
+          else if(vrij(nx, w.z)) w.x = nx;
+          else if(vrij(w.x, nz)) w.z = nz;
+          else {                                                // muur: er langs schuiven, steeds dezelfde kant op
+            if(!w.omKant) w.omKant = Math.random() < 0.5 ? 1 : -1;
+            const zx = -tz * w.omKant * st, zz = tx * w.omKant * st;
+            if(vrij(w.x + zx, w.z + zz)){ w.x += zx; w.z += zz; } else w.omKant = -w.omKant;
+          }
+        }
+        let dr = Math.atan2(tx, tz) - w.rot; while(dr > Math.PI) dr -= Math.PI * 2; while(dr < -Math.PI) dr += Math.PI * 2;
+        w.rot += dr * Math.min(1, dt * 8);
+        if(afst < 1.25 && Math.abs(spelerY - w.y) < 1.6 && !dood && typeof gepakt === 'function'){ gepakt(); return; }   // hij heeft je
+      }
+      const g = grondOp(w.x, w.z, w.y); w.y += (g - w.y) * Math.min(1, dt * 10);
+      w.groep.position.set(w.x, w.y, w.z); w.groep.rotation.set(0, w.rot, 0);
+      const beweegt = Math.max(0, Math.min(1, w.v / 0.45)), ren = w.rennen ? Math.max(0, Math.min(1, (w.v - 2) / 2.5)) : 0;
+      w.stil.setEffectiveWeight(1 - beweegt); w.lopen.setEffectiveWeight(beweegt * (1 - ren)); w.lopen.timeScale = Math.max(0.5, w.v / w.klipSnelheid);
+      if(w.rennen){ w.rennen.setEffectiveWeight(beweegt * ren); w.rennen.timeScale = Math.max(0.6, Math.min(2, w.v / w.renSnelheid)); }
+      w.mixer.update(dt);
+      geraakt(w, dt);
+    }
+  }
   // ═════ GESLAGEN WORDEN (Brian 2 dec: "als je een npc slaat heb je een animatie dat hij geslagen wordt") ═════
   // Sla je iemand op straat, dan komt de klap aan op het moment dat je vuist er is (0,27 s na de klik):
   //  • klap 1 en 2: hij wankelt achteruit, zijn bovenlijf en hoofd klappen naar achteren, zijn armen
@@ -5988,12 +6069,12 @@ function verdiepingen(geb){
     if(KANTOOR.actief) return null;
     const plat = dx * dx + dz * dz; if(plat < 0.0004) return null;
     let best = null;
-    for(const w of STRAAT.lijst){
+    for(const w of STRAAT.lijst.concat(STRAAT.politie)){
       if(!w.groep.visible || w.isDood) continue;
       const wx = w.x + (w.ox || 0), wz = w.z + (w.oz || 0);
       const tt = ((wx - ox) * dx + (wz - oz) * dz) / plat;
       if(tt < 0.3 || tt > 90 || (best && tt > best.afst)) continue;
-      const langs = Math.hypot(ox + dx * tt - wx, oz + dz * tt - wz), hoog = oy + dy * tt - STOEP_Y;
+      const langs = Math.hypot(ox + dx * tt - wx, oz + dz * tt - wz), hoog = oy + dy * tt - (w.politie ? w.y : STOEP_Y);
       const ligt = w.val !== undefined && w.val > 0.6;
       if(langs > (ligt ? 1.0 : 0.5) || hoog < -0.2 || hoog > (ligt ? 0.7 : 1.95)) continue;
       best = {w, afst: tt};
@@ -6011,12 +6092,11 @@ function verdiepingen(geb){
   // een schot: iedereen in de buurt schrikt en rent weg
   BINNEN.schrikMensen = (x, z) => { for(const w of STRAAT.lijst) if(!w.isDood && w.val === undefined && !(w.vecht > 0) && Math.hypot(w.x - x, w.z - z) < 40) w.vlucht = 9; };
   BINNEN.slaMens = () => {
-    if(!STRAAT.lijst.length || KANTOOR.actief) return false;
+    if(KANTOOR.actief) return false;
     const px = camera.position.x, pz = camera.position.z, fx = -Math.sin(yaw), fz = -Math.cos(yaw);
-    if(Math.abs(spelerY - STOEP_Y) > 1.5) return false;
     let best = null, bd = 2.3;
-    for(const w of STRAAT.lijst){
-      if(!w.groep.visible || w.val !== undefined) continue;
+    for(const w of STRAAT.lijst.concat(STRAAT.politie)){
+      if(!w.groep.visible || w.val !== undefined || Math.abs(spelerY - (w.politie ? w.y : STOEP_Y)) > 1.5) continue;
       const dx = w.x + (w.ox || 0) - px, dz = w.z + (w.oz || 0) - pz, d = Math.hypot(dx, dz);
       if(d > bd || (dx * fx + dz * fz) / (d || 1) < 0.45) continue;
       best = w; bd = d;
@@ -6066,7 +6146,7 @@ function verdiepingen(geb){
     // flitst je beeld rood, schud je en vlieg je een meter achteruit. Stap je op tijd weg, dan mist hij.
     // Sla je hem knock-out, of loop je ver weg, dan is het gevecht voorbij.
     let slagF = -1, dek = 0;
-    if(w.vecht > 0 && w.val === undefined){
+    if(w.vecht > 0 && w.val === undefined && !w.politie){
       w.vecht -= dt; w.ox = w.ox || 0; w.oz = w.oz || 0;
       const wx = w.x + w.ox, wz = w.z + w.oz;
       let tx = camera.position.x - wx, tz = camera.position.z - wz; const afst = Math.hypot(tx, tz) || 1; tx /= afst; tz /= afst;
@@ -6166,7 +6246,7 @@ function verdiepingen(geb){
     // het hele lijf: zakt door de knieën (voeten blijven op de stoep) en kantelt om zijn voeten
     const zak = 0.84 * (1 - Math.cos(1.0 * buk)) * (1 - Math.min(1, kantel));
     if(kantel > 0.001) w.groep.quaternion.premultiply(_kq.setFromAxisAngle(_ka.normalize(), kantel * Math.PI / 2));
-    w.groep.position.y = STOEP_Y + 0.13 * Math.min(1, kantel) - zak - (w.isDood && w.doodT > 4.5 ? (w.doodT - 4.5) * 0.3 : 0);   // (na een paar tellen zakt hij weg)
+    w.groep.position.y = (w.politie ? w.y : STOEP_Y) + 0.13 * Math.min(1, kantel) - zak - (w.isDood && w.doodT > 4.5 ? (w.doodT - 4.5) * 0.3 : 0);   // (na een paar tellen zakt hij weg)
     const vlek = w.groep.children[1]; if(vlek){ vlek.visible = kantel < 0.15; vlek.position.y = 0.012 + zak; }
   }
   const ARM_KANT = 1;
@@ -6179,9 +6259,10 @@ function verdiepingen(geb){
       if(!stadBotst(nx, nz, spelerY)){ camera.position.x = nx; camera.position.z = nz; }
       d.t -= dt;
     }
-    if(!STRAAT.anim){ if(gestart && !STRAAT.laden && STADPLAN.gewicht(px, pz) > 0.15) laadLoopAnims(); return; }
+    if(!STRAAT.anim){ if(gestart && !STRAAT.laden && (STADPLAN.gewicht(px, pz) > 0.15 || (typeof bountyLvl === 'number' && bountyLvl > 0))) laadLoopAnims(); return; }
     if(!mensModellen || !mensModellen.length) return;
     const tonen = gestart && !KANTOOR.actief, L = STRAAT.lijst;
+    try { if(!STRAAT.polStuk) updateAgenten(dt, px, pz, tonen); } catch(e){ console.warn('politie werkt niet', e); STRAAT.polStuk = true; try { BINNEN.politieWeg(); } catch(e2){} }   // (gaat er iets mis, dan geen politie — de rest van het spel loopt door)
     // er komt er steeds één bij (niet allemaal tegelijk: dat zou het spel even laten haperen)
     STRAAT.klok -= dt;
     if(tonen && STRAAT.klok <= 0 && L.length < STRAAT.max && STADPLAN.gewicht(px, pz) > 0.15){
@@ -10088,6 +10169,23 @@ function toonBounty(erbij){
   bountyLvl += erbij || 0;
   bountyVak.textContent = 'BOUNTY LVL ' + bountyLvl;
   bountyVak.style.display = 'block';
+}
+// ── gepakt door de politie: het beeld gaat even zwart, je staat weer op het strand en je bounty is 0. Geen tekst. ──
+let gepaktBezig = false;
+const gepaktZwart = document.createElement('div');
+gepaktZwart.style.cssText = 'position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;z-index:50;transition:opacity 0.35s';
+document.body.appendChild(gepaktZwart);
+function gepakt(){
+  if(gepaktBezig) return;
+  gepaktBezig = true; gepaktZwart.style.opacity = '1';
+  setTimeout(() => {
+    bountyLvl = 0; bountyVak.textContent = 'BOUNTY LVL 0';
+    if(BINNEN.politieWeg) BINNEN.politieWeg();
+    const z = THUIS.z;
+    spelerY = hoogteOp(0, z); velY = 0; opGrond = true; zwemt = false; aanrijVx = 0; aanrijVz = 0; aanrijFase = 0;
+    camera.position.set(0, spelerY + OOG, z); yaw = 0; pitch = -0.06;
+    gepaktZwart.style.opacity = '0'; gepaktBezig = false;
+  }, 450);
 }
 // ── aangereden worden (Brian 2 dec 2026: "maak dat je aangereden kan worden als een auto je raakt", zonder tekst erbij) ──
 let aanrijVx = 0, aanrijVz = 0, aanrijKlok = 0, aanrijFase = 0, aanrijT = 0;   // fase: 1 = door de lucht, 2 = liggen, 3 = opstaan
