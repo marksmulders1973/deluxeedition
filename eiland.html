@@ -5418,8 +5418,8 @@ function verdiepingen(geb){
         o.material = Array.isArray(o.material) ? o.material.map(kiesMat) : kiesMat(o.material);
         o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false;
         // twee stel materialen: 'stil' voor het standbeeld en 'levend' (met skelet) voor wie vlak bij je zit
-        o.userData.stil = o.material;
-        o.userData.levend = Array.isArray(o.material) ? o.material.map(levendMat) : levendMat(o.material);
+        o._stil = o.material;
+        o._levend = Array.isArray(o.material) ? o.material.map(levendMat) : levendMat(o.material);
       });
       // de houdingen vastleggen: per houding de draaiing van elk bot + waar het model moet staan
       const B = {}; g.scene.traverse(o => { if(o.isBone) B[o.name] = o; });
@@ -5494,7 +5494,7 @@ function verdiepingen(geb){
       if(g.attributes.uv) geo.setAttribute('uv', g.attributes.uv);
       if(g.index) geo.setIndex(g.index);
       for(const gr of g.groups) geo.addGroup(gr.start, gr.count, gr.materialIndex);
-      uit.push({geo, mat: m.userData.stil || m.material});
+      uit.push({geo, mat: m._stil || m.material});
     });
     for(const n in model.B){ model.B[n].quaternion.copy(model.rust[n]); model.B[n].position.copy(model.rustPos[n]); }
     model.scene.position.set(0, 0, 0);
@@ -5593,7 +5593,7 @@ function verdiepingen(geb){
     if(!m.houder) m.houder = new THREE.Group();
     m.houder.position.set(a.x, 0, a.z); m.houder.rotation.y = a.rot;
     m.houder.add(m.scene); kg.add(m.houder);
-    m.scene.traverse(o => { if(o.isSkinnedMesh) o.material = o.userData.levend; });
+    m.scene.traverse(o => { if(o.isSkinnedMesh) o.material = o._levend; });
     toonBeeld(a, false);
     if(!m.kopOp) m.kopOp = V3(0, 1, 0).applyQuaternion(m.W0['Bip01_Head'].clone().invert());   // 'omhoog' gezien vanuit het hoofd
     if(!m.kopZij) m.kopZij = V3(1, 0, 0).applyQuaternion(m.W0['Bip01_Head'].clone().invert());
@@ -5606,7 +5606,7 @@ function verdiepingen(geb){
     if(m.houder){ if(m.houder.parent) m.houder.parent.remove(m.houder); m.houder.remove(m.scene); }
     m.scene.position.set(0, 0, 0);
     for(const n in m.B){ m.B[n].quaternion.copy(m.rust[n]); m.B[n].position.copy(m.rustPos[n]); }
-    m.scene.traverse(o => { if(o.isSkinnedMesh) o.material = o.userData.stil; });
+    m.scene.traverse(o => { if(o.isSkinnedMesh) o.material = o._stil; });
   }
   function beweegMens(a, lx, ly, lz, t, dt){
     const m = a.model, B = m.B, pose = m.poses[a.houd], bl = pose.blik, f = a.fase;
@@ -5713,6 +5713,178 @@ function verdiepingen(geb){
     for(const a of L) if(a.levend){ try { beweegMens(a, lx, ly, lz, t, dt); } catch(e){ console.warn('mens beweegt niet', a.model.kort, e); maakStil(a); } }
   };
   BINNEN.mensenStil = (data) => { if(data && data.mensen) for(const a of data.mensen) if(a.levend) maakStil(a); };
+  // ═════ MENSEN OP STRAAT (Brian 2 dec: "maak het nu dat er mensen ook buiten lopen") ═════
+  // Dezelfde echte mensen als in de kantoren, maar nu lopend over de stoep. De loopbeweging is
+  // bij een acteur opgenomen (dezelfde als van jouw eigen poppetje). Ze lopen een rondje om hun
+  // blok: de ene kant op vlak langs de stoeprand, de andere kant op dichter bij de gevel, zodat
+  // ze niet tegen elkaar botsen. Sta je in de weg, dan blijven ze staan en kijken ze je aan.
+  // Er lopen er alleen een stuk of 18 rond in de buurt waar jij bent; wie ver achter je raakt,
+  // duikt ergens anders (buiten beeld) weer op. Zo is de hele stad bevolkt zonder dat het traag wordt.
+  const STOEP_Y = STAD_Y + STOEP_H;
+  const STRAAT = {lijst: [], max: IS_TOUCH ? 8 : 18, anim: null, laden: null, klok: 0, teller: 0};
+  BINNEN.straat = STRAAT;
+  function laadLoopAnims(){
+    if(STRAAT.laden) return STRAAT.laden;
+    const L = new THREE.GLTFLoader(), laad = (u) => new Promise((ok, fout) => L.load(u, ok, undefined, fout));
+    return (STRAAT.laden = Promise.all([laad('speler/anim/m_walk_neutral_01.glb'), laad('speler/anim/m_idle_neutral_01.glb'), BINNEN.laadMensen()])
+      .then(([lopen, stil]) => { STRAAT.anim = {lopen: lopen.animations[0], stil: stil.animations[0]}; })
+      .catch(e => { console.warn('loop-bewegingen niet geladen', e); }));
+  }
+  // de opgenomen bewegingen passend maken voor dit mens (elk mens is net anders van lengte)
+  function clipsVoor(model){
+    if(model.clips) return model.clips;
+    const wortel = model.scene.getObjectByName('Bip01'), uit = {snelheid: 1.3};
+    for(const naam of ['lopen', 'stil']){
+      const clip = STRAAT.anim[naam], tracks = [];
+      const wp = clip.tracks.find(t => t.name === 'Bip01.position');
+      const schaal = wp && wortel ? wortel.position.y / wp.values[1] : 1;
+      if(naam === 'lopen' && wp){ const n = wp.values.length / 3, v = Math.abs(wp.values[(n - 1) * 3 + 2] - wp.values[2]) / clip.duration * schaal; if(v > 0.5 && v < 3) uit.snelheid = v; }
+      for(const t of clip.tracks){
+        const punt = t.name.lastIndexOf('.'), bot = t.name.slice(0, punt), eig = t.name.slice(punt + 1);
+        if(!model.scene.getObjectByName(bot)) continue;
+        if(eig === 'quaternion') tracks.push(t.clone());
+        else if(eig === 'position' && bot === 'Bip01' && wortel){
+          // alleen het op-en-neer van de heupen; het vooruitgaan doen we zelf
+          const kl = t.clone();
+          for(let i = 0; i < kl.values.length; i += 3){ kl.values[i] = wortel.position.x; kl.values[i + 1] *= schaal; kl.values[i + 2] = wortel.position.z; }
+          tracks.push(kl);
+        }
+      }
+      uit[naam] = new THREE.AnimationClip(naam, clip.duration, tracks);
+    }
+    return (model.clips = uit);
+  }
+  // een zacht schaduwvlekje onder de voeten (de echte schaduwkaart wordt maar een paar keer per seconde ververst)
+  let _vlekMat = null;
+  function vlekMat(){
+    if(_vlekMat) return _vlekMat;
+    const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
+    const gr = g.createRadialGradient(32, 32, 2, 32, 32, 31); gr.addColorStop(0, 'rgba(0,0,0,0.42)'); gr.addColorStop(0.6, 'rgba(0,0,0,0.2)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+    return (_vlekMat = new THREE.MeshBasicMaterial({map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2}));
+  }
+  function maakWandelaar(model){
+    const kloon = THREE.SkeletonUtils.clone(model.scene);
+    const bron = [], doel = [];
+    model.scene.traverse(o => { if(o.isSkinnedMesh) bron.push(o); }); kloon.traverse(o => { if(o.isSkinnedMesh) doel.push(o); });
+    doel.forEach((o, i) => { o.material = bron[i]._levend; o.castShadow = false; o.receiveShadow = true; o.frustumCulled = false; });
+    const KB = {};
+    kloon.traverse(o => { if(o.isBone){ KB[o.name] = o; if(model.rust[o.name]){ o.quaternion.copy(model.rust[o.name]); o.position.copy(model.rustPos[o.name]); } } });
+    kloon.position.set(0, 0, 0); kloon.rotation.set(0, 0, 0);
+    const mixer = new THREE.AnimationMixer(kloon), C = clipsVoor(model);
+    const lopen = mixer.clipAction(C.lopen), stil = mixer.clipAction(C.stil);
+    lopen.play(); stil.play(); stil.setEffectiveWeight(0); lopen.time = Math.random() * C.lopen.duration; stil.time = Math.random() * C.stil.duration;
+    // waar staan de voeten? (zo staat hij precies op de stoep)
+    mixer.update(0); kloon.updateMatrixWorld(true);
+    const voeten = ['Bip01_L_Foot', 'Bip01_R_Foot', 'Bip01_L_Toe0', 'Bip01_R_Toe0'].map(n => KB[n]).filter(Boolean).map(b => b.getWorldPosition(new THREE.Vector3()));
+    const bekken = (KB['Bip01_Pelvis'] || kloon).getWorldPosition(new THREE.Vector3());
+    const laagste = voeten.length ? Math.min(...voeten.map(v => v.y)) : 0;
+    kloon.position.set(-bekken.x, -laagste + 0.03, -bekken.z);
+    const groep = new THREE.Group(); groep.add(kloon);
+    const vlek = new THREE.Mesh(new THREE.CircleGeometry(0.42, 16), vlekMat()); vlek.rotation.x = -Math.PI / 2; vlek.position.y = 0.012; groep.add(vlek);
+    return {groep, mixer, lopen, stil, klipSnelheid: C.snelheid, hoofd: KB['Bip01_Head'], KB, model, kijkHoek: 0, kijker: Math.random() < 0.6, v: 0, rot: null, knip: 0, knipKlok: 1 + Math.random() * 3};
+  }
+  // waar ben je na s meter lopen om het blok (d meter vanaf de stoeprand)?
+  const _plek = {x: 0, z: 0, dx: 0, dz: 1, P: 1};
+  function plek(b, d, s, richting){
+    const x0 = b.x0 + d, x1 = b.x1 - d, z0 = b.z0 + d, z1 = b.z1 - d, w = x1 - x0, h = z1 - z0, P = 2 * (w + h);
+    let u = richting > 0 ? s : P - s; u = ((u % P) + P) % P;
+    if(u < w){ _plek.x = x0 + u; _plek.z = z0; _plek.dx = 1; _plek.dz = 0; }
+    else if(u < w + h){ _plek.x = x1; _plek.z = z0 + (u - w); _plek.dx = 0; _plek.dz = 1; }
+    else if(u < 2 * w + h){ _plek.x = x1 - (u - w - h); _plek.z = z1; _plek.dx = -1; _plek.dz = 0; }
+    else { _plek.x = x0; _plek.z = z1 - (u - 2 * w - h); _plek.dx = 0; _plek.dz = -1; }
+    _plek.dx *= richting; _plek.dz *= richting; _plek.P = P;
+    return _plek;
+  }
+  // kun je om dit blok heen lopen zonder ergens tegenaan te botsen? (één keer uitzoeken per blok)
+  function lusVrij(b){
+    if(b.lusVrij !== undefined) return b.lusVrij;
+    if(b.park) return (b.lusVrij = false);
+    for(const d of [1.5, 2.3, 2.6, 3.4]){
+      const P = plek(b, d, 0, 1).P;
+      for(let s = 0; s < P; s += 5){ const q = plek(b, d, s, 1); if(stadBotst(q.x, q.z, STOEP_Y)) return (b.lusVrij = false); const gr = stadGrond(q.x, q.z, STOEP_Y + 0.5); if(gr === null || Math.abs(gr - STOEP_Y) > 0.3) return (b.lusVrij = false); }
+    }
+    return (b.lusVrij = true);
+  }
+  // een plek zoeken voor een (nieuwe) wandelaar: in de buurt, en liefst niet pal in beeld
+  function zoekPlek(eerste){
+    const px = camera.position.x, pz = camera.position.z, kx = -Math.sin(yaw), kz = -Math.cos(yaw);
+    const kand = STADPLAN.blokken.filter(b => !b.park && Math.max(b.x0 - px, 0, px - b.x1) < 75 && Math.max(b.z0 - pz, 0, pz - b.z1) < 75 && lusVrij(b));
+    if(!kand.length) return null;
+    for(let poging = 0; poging < 14; poging++){
+      const b = kand[Math.floor(Math.random() * kand.length)], richting = Math.random() < 0.5 ? 1 : -1;
+      const d = richting > 0 ? 1.5 + Math.random() * 0.8 : 2.6 + Math.random() * 0.8;
+      const P = plek(b, d, 0, richting).P, s = Math.random() * P, q = plek(b, d, s, richting);
+      const ax = q.x - px, az = q.z - pz, afst = Math.hypot(ax, az);
+      if(afst > 95 || afst < 7) continue;
+      if(!eerste){ const voor = (ax * kx + az * kz) / afst; if(afst < 40 || (voor > 0.25 && afst < 80)) continue; }   // later: alleen ver weg of achter je erbij zetten
+      if(STRAAT.lijst.some(o => Math.hypot(o.x - q.x, o.z - q.z) < 3)) continue;
+      return {blok: b, d, richting, s, P, x: q.x, z: q.z, dx: q.dx, dz: q.dz, v0: 1.05 + Math.random() * 0.5, rot: null};
+    }
+    return null;
+  }
+  const _wq = new THREE.Quaternion(), _wa = new THREE.Vector3(), _wr = new THREE.Quaternion();
+  BINNEN.straatMensen = (dt, t) => {
+    const px = camera.position.x, pz = camera.position.z;
+    if(!STRAAT.anim){ if(gestart && !STRAAT.laden && STADPLAN.gewicht(px, pz) > 0.15) laadLoopAnims(); return; }
+    if(!mensModellen || !mensModellen.length) return;
+    const tonen = gestart && !KANTOOR.actief, L = STRAAT.lijst;
+    // er komt er steeds één bij (niet allemaal tegelijk: dat zou het spel even laten haperen)
+    STRAAT.klok -= dt;
+    if(tonen && STRAAT.klok <= 0 && L.length < STRAAT.max && STADPLAN.gewicht(px, pz) > 0.15){
+      STRAAT.klok = 0.25;
+      const pl = zoekPlek(true);
+      if(pl){ try { const w = Object.assign(maakWandelaar(mensModellen[(STRAAT.teller++ * 5 + 2) % mensModellen.length]), pl); scene.add(w.groep); L.push(w); } catch(e){ console.warn('wandelaar niet gemaakt', e); STRAAT.max = L.length; } }
+    }
+    for(const w of L){
+      if(!tonen){ w.groep.visible = false; continue; }
+      let ax = px - w.x, az = pz - w.z, afst = Math.hypot(ax, az);
+      if(afst > 105){
+        w.wacht = (w.wacht || 0) - dt;
+        if(w.wacht > 0){ w.groep.visible = false; continue; }
+        const pl = zoekPlek(false);
+        if(!pl){ w.wacht = 0.5; w.groep.visible = false; continue; }
+        Object.assign(w, pl); w.v = w.v0; ax = px - w.x; az = pz - w.z; afst = Math.hypot(ax, az);
+      }
+      w.groep.visible = true;
+      // sta jij in de weg? of loopt er iemand langzamer vlak voor me?
+      const voor = ax * w.dx + az * w.dz, zij = Math.abs(ax * w.dz - az * w.dx);
+      const inWeg = voor > 0 && voor < 1.7 && zij < 0.75 && Math.abs(spelerY - STOEP_Y) < 1.5;
+      let doelV = inWeg ? 0 : w.v0;
+      for(const o of L){
+        if(o === w || o.blok !== w.blok || o.richting !== w.richting) continue;
+        const ox = o.x - w.x, oz = o.z - w.z, ov = ox * w.dx + oz * w.dz;
+        if(ov > 0 && ov < 1.4 && Math.abs(ox * w.dz - oz * w.dx) < 0.7) doelV = Math.min(doelV, o.v * 0.9);
+      }
+      w.v += (doelV - w.v) * Math.min(1, dt * 3.5);
+      w.s = (w.s + w.v * dt) % w.P;
+      const q = plek(w.blok, w.d, w.s, w.richting);
+      w.x = q.x; w.z = q.z; w.dx = q.dx; w.dz = q.dz;
+      const doelRot = Math.atan2(q.dx, q.dz);
+      if(w.rot === null) w.rot = doelRot;
+      let dr = doelRot - w.rot; while(dr > Math.PI) dr -= Math.PI * 2; while(dr < -Math.PI) dr += Math.PI * 2;
+      w.rot += dr * Math.min(1, dt * 5);
+      w.groep.position.set(w.x, STOEP_Y, w.z); w.groep.rotation.y = w.rot;
+      // de beweging: lopen of stilstaan, en zo snel dat de voeten niet over de stoep glijden
+      const g = Math.max(0, Math.min(1, w.v / 0.45));
+      w.lopen.setEffectiveWeight(g); w.stil.setEffectiveWeight(1 - g);
+      w.lopen.timeScale = Math.max(0.5, w.v / w.klipSnelheid);
+      w.mixer.update(afst > 60 ? dt : dt);
+      // dichtbij: het hoofd draait naar je toe, en ze knipperen
+      if(afst < 12){
+        const hoek = Math.atan2(ax * Math.cos(w.rot) - az * Math.sin(w.rot), ax * Math.sin(w.rot) + az * Math.cos(w.rot));
+        const wil = (inWeg || (w.kijker && afst < 7)) && Math.abs(hoek) < 1.7 ? Math.max(-1.05, Math.min(1.05, hoek)) : 0;
+        w.kijkHoek += (wil - w.kijkHoek) * Math.min(1, dt * 4);
+        if(w.hoofd && Math.abs(w.kijkHoek) > 0.01){
+          w.hoofd.getWorldQuaternion(_wq);
+          w.hoofd.quaternion.multiply(_wr.setFromAxisAngle(_wa.set(0, 1, 0).applyQuaternion(_wq.invert()), w.kijkHoek * 0.85));
+        }
+        w.knipKlok -= dt; if(w.knipKlok <= 0){ w.knipKlok = 1.8 + Math.random() * 4; w.knip = 0.001; }
+        let k = 0; if(w.knip > 0){ w.knip += dt; const u = w.knip / 0.2; k = u < 0.35 ? u / 0.35 : Math.max(0, 1 - (u - 0.35) / 0.65); if(u >= 1) w.knip = 0; }
+        zetLid(w.KB, w.model.rustPos, k);
+      }
+    }
+  };
   // één werkplek: bureau met twee schermen, toetsenbord, muis; de gebruiker zit aan de +z kant
   function werkplek(ouder){
     const w = new THREE.Group(); ouder.add(w);
@@ -11901,6 +12073,7 @@ function loop(nu){
   updateKasteel(dt, t); // 🏰 de fontein van Castle Doom spuit
   updatePortaal(dt, t); // 🌀 het grote portaal in de lucht
   updateLift();         // 🛗 sta je bij een ingang of vóór de lift?
+  if(BINNEN.straatMensen) BINNEN.straatMensen(dt, t);   // 🚶 mensen lopen over de stoep
   golfZee(t);
   updateWolkenV2(dt, t);   // ☁️ v2: stapelwolken + wolkenlaag reizen mee en drijven
   updateWind(t);      _m.wind     += performance.now() - _t; _t = performance.now();
