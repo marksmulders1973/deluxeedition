@@ -9620,6 +9620,7 @@ const springKnop = document.getElementById('springKnop');
 springKnop.addEventListener('touchstart', e => { e.stopPropagation(); e.preventDefault(); touchSpring = true; }, {passive:false});
 springKnop.addEventListener('touchend',   e => { touchSpring = false; });
 document.getElementById('slaKnop').addEventListener('touchstart', e => { e.stopPropagation(); e.preventDefault(); slaMetVuist(); }, {passive:false});
+document.getElementById('slaKnop').addEventListener('mousedown', e => { e.stopPropagation(); e.preventDefault(); slaMetVuist(); });   // ook met de muis
 document.getElementById('craftKnop').addEventListener('touchstart', e => { e.stopPropagation(); e.preventDefault(); toggleCrafter(); }, {passive:false});
 
 // ══════════════════════════════════════════════════════════════════
@@ -12115,6 +12116,8 @@ function draaiW(bot, as, hoek){
 }
 // de baan van de hand in de borstcrawl, in armlengtes vanaf de schouder:
 // [moment in de slag, opzij, richting hoofd, richting borst (= omlaag als je plat ligt)]
+const VUIST_KANT = -1;     // welke kant de vingers op krullen (−1 = naar de handpalm; +1 gaf een klauw naar boven)
+const SLAG_DUUR = 0.42;   // zo lang duurt één vuistslag van je poppetje (seconden)
 const ZWEM_BAAN = [
   [0.00, 0.02, 0.97, 0.05],    // insteken: de arm gestrekt voor je
   [0.12, 0.03, 0.90, 0.22],    // water pakken
@@ -12221,6 +12224,46 @@ function extraBewegingen(dt, lucht){
     draaiW(B.Head, OP, -rol * 0.85 - 0.95 * adem);
     draaiW(B.Head, ZIJ, (-0.3 * cr - 0.12 * tr) * zw + 0.2 * adem);
     S.groep.position.y += (0.025 * Math.sin(uL * 12.566) * cr + 0.045 * Math.sin(tt) * tr) * zw;   // het lijf deint mee met de slag
+  }
+  // ── slaan (Brian 2 dec: "als je op het vuistje klikt dat je slaat") ──
+  // Je poppetje sloeg nog niet: alleen de losse armen van 'door je eigen ogen' bewogen. Nu:
+  // de rechtervuist komt eerst voor de borst (dekking), schiet dan recht naar voren op
+  // schouderhoogte terwijl de romp meedraait, en komt weer terug. De linkervuist blijft als
+  // dekking voor de kin. Heb je de pickaxe vast, dan wordt het een hak van boven naar beneden.
+  {
+    const sl = t - slagTijd;
+    if(sl >= 0 && sl < SLAG_DUUR && (S.zwem || 0) < 0.5 && BINNEN.ik){
+      const f = sl / SLAG_DUUR;
+      const w = Math.min(1, f / 0.1, (1 - f) / 0.3);                                   // vloeiend erin en eruit
+      const uit = f < 0.34 ? Math.pow(f / 0.34, 1.6) : Math.pow(1 - (f - 0.34) / 0.66, 1.4);   // snel uit, rustiger terug
+      const hak = !!pickaxeVast;
+      draaiW(B.Spine, OP, (hak ? 0.12 : 0.38) * uit * w);                              // de romp draait mee: de schouder gaat naar voren
+      if(hak) draaiW(B.Spine, ZIJ, 0.3 * uit * w);                                     // bij hakken buig je voorover
+      for(const [z, k] of [['R', -1], ['L', 1]]){
+        const bo = B[z + '_UpperArm'], on = B[z + '_Forearm'], ha = B[z + '_Hand']; if(!bo || !on || !ha) continue;
+        _zq0.copy(bo.quaternion); _zq1.copy(on.quaternion);
+        bo.getWorldPosition(_zs);
+        if(!S.armLang){ on.getWorldPosition(_zd); ha.getWorldPosition(_zp); S.armLang = _zd.distanceTo(_zs) + _zp.distanceTo(_zd); }
+        if(z === 'R'){
+          if(hak){ _zd.set(k * 0.1 - k * 0.15 * uit, 0.8 - 1.0 * uit, 0.3 + 0.6 * uit); }           // van boven je hoofd naar voren-omlaag
+          else { _zd.set(k * 0.12 - k * 0.24 * uit, -0.3 + 0.32 * uit, 0.42 + 0.56 * uit); }        // van de borst recht naar voren
+        } else _zd.set(k * 0.1, -0.22 + 0.04 * uit, 0.45 - 0.08 * uit);                             // de andere vuist: dekking voor de kin
+        _zd.multiplyScalar(S.armLang).applyQuaternion(Q).add(_zs);
+        _zp.set(k * 0.55, -1, -0.25).applyQuaternion(Q);                                           // de elleboog wijst omlaag en iets naar buiten
+        BINNEN.ik(bo, on, ha, _zd, _zp);
+        const ww = z === 'R' ? w : w * 0.85;
+        _zq2.copy(bo.quaternion); bo.quaternion.copy(_zq0).slerp(_zq2, ww); _zq2.copy(on.quaternion); on.quaternion.copy(_zq1).slerp(_zq2, ww); bo.updateMatrixWorld(true);
+      }
+      draaiW(B.Head, OP, -(hak ? 0.1 : 0.3) * uit * w);                                // het hoofd blijft naar voren kijken
+      // vuisten: de vingers krullen naar de handpalm (om de as dwars door de knokkels)
+      for(const [z, k] of [['R', -1], ['L', 1]]){
+        const ha = B[z + '_Hand'], f2 = B[z + '_Finger2'], f0 = B[z + '_Finger0']; if(!ha || !f2 || !f0) continue;
+        ha.getWorldPosition(_zs); f2.getWorldPosition(_zd).sub(_zs).normalize(); f0.getWorldPosition(_zp).sub(_zs);
+        _zp.addScaledVector(_zd, -_zp.dot(_zd)).normalize();
+        const krul = VUIST_KANT * k * 1.3 * Math.min(1, w * 1.5);
+        for(let vf = 1; vf <= 4; vf++) for(const lid of ['', '1', '2']) draaiW(B[z + '_Finger' + vf + lid], _zp, krul);
+      }
+    }
   }
   // ── leunen in de bocht: hoe sneller en scherper, hoe schuiner ──
   const draai = S.kijkYaw - (S.vorigeYaw === undefined ? S.kijkYaw : S.vorigeYaw); S.vorigeYaw = S.kijkYaw;
