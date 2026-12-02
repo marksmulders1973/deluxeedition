@@ -2540,53 +2540,145 @@ function metKamers(mat, soort, texMeter, tint){
       q4.setFromAxisAngle(new THREE.Vector3(0, 1, 0), r() * 6.28); sv.set(s * (1 + r()), s, s * (1 + r())); m.compose(pv, q4, sv); rotsen.setMatrixAt(i, m);
     }
     rotsen.castShadow = true; rotsen.receiveShadow = true; groep.add(rotsen);
-    // bladeren: een plukje blaadjes op een doorzichtig plaatje
-    const bc = canvas(256, 256), bg = bc.getContext('2d');
-    for(let i = 0; i < 70; i++){
-      const x = 30 + r() * 196, y = 30 + r() * 196, a = r() * 6.28, l = 14 + r() * 12;
-      const v0 = 0.65 + r() * 0.5; bg.fillStyle = rgb(62 * v0, 104 * v0, 40 * v0);
-      bg.save(); bg.translate(x, y); bg.rotate(a); bg.beginPath(); bg.ellipse(0, 0, l, l * 0.45, 0, 0, 7); bg.fill();
-      bg.strokeStyle = rgb(40 * v0, 70 * v0, 28 * v0); bg.lineWidth = 1; bg.beginPath(); bg.moveTo(-l, 0); bg.lineTo(l, 0); bg.stroke(); bg.restore();
+    // ── BOMEN v2 (Brian 2 dec 2026: "maak de bomen wat realistischer") ──
+    // Een echte boom is geen paal met een bol erop. Deze bomen GROEIEN: de stam splitst in een paar
+    // dikke takken, elke tak buigt een beetje en splitst weer, tot aan dunne twijgjes. Aan het eind
+    // van elk twijgje hangen bladertakjes (een plaatje van een takje met blaadjes), zodat je tussen
+    // de bladeren door de takken ziet. De stam heeft schors met groeven en een brede voet. De
+    // bladeren zijn bovenin en aan de buitenkant licht, en binnenin donker. En ze wiegen in de wind.
+    const boomUni = stadAnim.boomUni = {uTijd: {value: 0}, uWind: {value: 1}};
+    const metWind = (mat, fladder) => {
+      mat.onBeforeCompile = (sh) => {
+        sh.uniforms.uTijd = boomUni.uTijd; sh.uniforms.uWind = boomUni.uWind;
+        sh.vertexShader = 'uniform float uTijd;\nuniform float uWind;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+          #ifdef USE_INSTANCING
+            float bFase = instanceMatrix[3].x * 0.37 + instanceMatrix[3].z * 0.23;
+          #else
+            float bFase = 0.0;
+          #endif
+          float bH = max(0.0, position.y - 2.0);
+          float bZw = (sin(uTijd * 0.9 + bFase) + 0.5 * sin(uTijd * 1.7 + bFase * 1.3 + position.y * 0.3)) * bH * bH * 0.0016 * uWind;
+          transformed.x += bZw; transformed.z += bZw * 0.6;
+          ${fladder ? 'float bFl = sin(uTijd * 3.1 + position.x * 2.3 + position.z * 1.9 + bFase) * 0.035 * uWind * uv.y; transformed.y += bFl; transformed.x += bFl * 0.6;' : ''}`);
+        // bladeren: de achterkant krijgt hetzelfde licht als de voorkant (anders wordt de halve kruin zwart)
+        if(fladder) sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal = normalize(vNormal);');
+      };
+      return mat;
+    };
+    // schors: grijsbruin met diepe, donkere groeven van boven naar beneden, en hier en daar wat mos
+    const sc = canvas(128, 256), sg = sc.getContext('2d');
+    sg.fillStyle = '#6e5d4d'; sg.fillRect(0, 0, 128, 256);
+    for(let i = 0; i < 320; i++){
+      const x = r() * 128, y = r() * 300 - 40, l = 20 + r() * 80, donker = r() < 0.62;
+      sg.strokeStyle = donker ? `rgba(28,20,14,${0.25 + r() * 0.45})` : `rgba(150,132,108,${0.12 + r() * 0.25})`; sg.lineWidth = donker ? 1 + r() * 3 : 1 + r() * 1.5;
+      sg.beginPath(); sg.moveTo(x, y); sg.bezierCurveTo(x + (r() - 0.5) * 9, y + l * 0.3, x + (r() - 0.5) * 9, y + l * 0.7, x + (r() - 0.5) * 7, y + l); sg.stroke();
     }
-    bg.fillStyle = '#4a3c30'; bg.fillRect(0, 0, 24, 24);   // een vlakje schors linksboven: daar kijkt de stam naar
-    const bladMat = new THREE.MeshStandardMaterial({map: tex(bc, false), alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.85, vertexColors: true});
-    // drie soorten bomen, elk: een stam, takken die schuin omhoog gaan en ~260 bladplukjes
-    const boomSoort = () => {
-      const delen = [];
-      const h = 3.2 + r() * 1.2;
-      const stam = new THREE.CylinderGeometry(0.2, 0.36, h, 8); stam.translate(0, h / 2, 0); delen.push(stam);
-      const takken = [];
-      for(let k = 0; k < 7; k++){
-        const a = k * 0.9 + r() * 0.6, lang = 2.4 + r() * 1.6, kantel = 0.55 + r() * 0.45, y0 = h * (0.65 + r() * 0.35);
-        const tak = new THREE.CylinderGeometry(0.04, 0.13, lang, 6); tak.translate(0, lang / 2, 0);
-        tak.rotateZ(-kantel); tak.rotateY(-a); tak.translate(0, y0, 0); delen.push(tak);
-        takken.push([Math.cos(a) * Math.sin(kantel) * lang, y0 + Math.cos(kantel) * lang, Math.sin(a) * Math.sin(kantel) * lang]);
+    for(let i = 0; i < 9; i++){ sg.fillStyle = `rgba(86,104,58,${0.1 + r() * 0.16})`; sg.beginPath(); sg.ellipse(r() * 128, r() * 256, 6 + r() * 14, 10 + r() * 22, 0, 0, 7); sg.fill(); }
+    const schorsTex = tex(sc);
+    const schorsMat = metWind(new THREE.MeshStandardMaterial({map: schorsTex, bumpMap: schorsTex, bumpScale: 0.05, roughness: 0.96}), false);
+    // een bladertakje: een twijgje met aan weerskanten blaadjes (elk met een nerf), en zijtwijgjes
+    const bc = canvas(256, 256), bg = bc.getContext('2d');
+    const blaadje = (x, y, a, l, v0) => {
+      bg.save(); bg.translate(x, y); bg.rotate(a);
+      const gr = bg.createLinearGradient(0, -l * 0.4, 0, l * 0.4); gr.addColorStop(0, rgb(74 * v0, 124 * v0, 46 * v0)); gr.addColorStop(1, rgb(46 * v0, 88 * v0, 32 * v0));
+      bg.fillStyle = gr; bg.beginPath(); bg.moveTo(0, 0); bg.quadraticCurveTo(l * 0.45, -l * 0.46, l, 0); bg.quadraticCurveTo(l * 0.45, l * 0.46, 0, 0); bg.fill();
+      bg.strokeStyle = rgb(104 * v0, 148 * v0, 66 * v0); bg.lineWidth = 0.9; bg.beginPath(); bg.moveTo(0, 0); bg.lineTo(l * 0.92, 0); bg.stroke();
+      bg.restore();
+    };
+    const twijg = (x0, y0, a, len, diep) => {
+      bg.strokeStyle = '#4a3a2c'; bg.lineWidth = 1.5 + diep; bg.beginPath(); bg.moveTo(x0, y0); bg.lineTo(x0 + Math.cos(a) * len, y0 + Math.sin(a) * len); bg.stroke();
+      for(let f = 0.12; f <= 1.001; f += 0.085){
+        const x = x0 + Math.cos(a) * len * f, y = y0 + Math.sin(a) * len * f;
+        if(diep > 0 && f > 0.2 && f < 0.85 && r() < 0.4) twijg(x, y, a + (r() < 0.5 ? -1 : 1) * (0.5 + r() * 0.45), len * (0.36 + r() * 0.16), diep - 1);
+        for(const k of [-1, 1]) blaadje(x, y, a + k * (0.65 + r() * 0.55), 15 + r() * 12, 0.68 + r() * 0.5);
       }
-      const stamGeo = samen(delen);
+      blaadje(x0 + Math.cos(a) * len, y0 + Math.sin(a) * len, a + (r() - 0.5) * 0.4, 18 + r() * 8, 0.8 + r() * 0.4);
+    };
+    twijg(128, 254, -Math.PI / 2 - 0.62, 165, 1); twijg(128, 254, -Math.PI / 2 + 0.62, 165, 1); twijg(128, 254, -Math.PI / 2 + (r() - 0.5) * 0.15, 228, 2);
+    const bladMat = metWind(new THREE.MeshStandardMaterial({map: tex(bc, false), alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.82, vertexColors: true}), true);
+    // één boomsoort laten groeien. vorm = hoe hij vertakt (breed als een eik, hoog als een iep, of laag en rond)
+    const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
+    const boomSoort = (vorm) => {
+      const W = {pos: [], nor: [], uv: [], idx: []}, tips = [];
+      const MAXN = 3;
+      const buis = (ringen, zijden) => {
+        const basis = W.pos.length / 3;
+        for(const rg of ringen){
+          const hulp = Math.abs(rg.d.y) < 0.92 ? V3(0, 1, 0) : V3(1, 0, 0), u = new THREE.Vector3().crossVectors(rg.d, hulp).normalize(), v = new THREE.Vector3().crossVectors(rg.d, u).normalize();
+          for(let j = 0; j <= zijden; j++){
+            const h = j / zijden * Math.PI * 2, cx = Math.cos(h), sy = Math.sin(h), nx = u.x * cx + v.x * sy, ny = u.y * cx + v.y * sy, nz = u.z * cx + v.z * sy;
+            W.pos.push(rg.p.x + nx * rg.r, rg.p.y + ny * rg.r, rg.p.z + nz * rg.r); W.nor.push(nx, ny, nz); W.uv.push(j / zijden * (rg.r > 0.15 ? 2 : 1), rg.v);
+          }
+        }
+        for(let k = 0; k < ringen.length - 1; k++) for(let j = 0; j < zijden; j++){
+          const a0 = basis + k * (zijden + 1) + j, b0 = a0 + zijden + 1;
+          W.idx.push(a0, b0, a0 + 1, a0 + 1, b0, b0 + 1);
+        }
+      };
+      // een richting een stuk wegdraaien (hoek) van d, naar een kant (azimut)
+      const zwenk = (d, hoek, az) => {
+        const hulp = Math.abs(d.y) < 0.92 ? V3(0, 1, 0) : V3(1, 0, 0), u = new THREE.Vector3().crossVectors(d, hulp).normalize(), v = new THREE.Vector3().crossVectors(d, u).normalize();
+        return d.clone().multiplyScalar(Math.cos(hoek)).addScaledVector(u, Math.sin(hoek) * Math.cos(az)).addScaledVector(v, Math.sin(hoek) * Math.sin(az)).normalize();
+      };
+      const groei = (p0, d0, len, rad, niv, v0) => {
+        const nseg = niv === 0 ? 5 : niv === 1 ? 4 : niv === 2 ? 3 : 2, zijden = niv === 0 ? 8 : niv === 1 ? 6 : niv === 2 ? 4 : 3;
+        const ringen = [], p = p0.clone(), d = d0.clone();
+        for(let k = 0; k <= nseg; k++){
+          const f = k / nseg;
+          let rr = rad * (1 - f * (niv === 0 ? 0.32 : 0.5));
+          if(niv === 0 && k === 0) rr *= 1.7;          // de brede voet van de stam
+          if(niv === 0 && k === 1) rr *= 1.12;
+          ringen.push({p: p.clone(), d: d.clone(), r: rr, v: v0 + f * len / 1.5});
+          if(k < nseg){
+            const kr = vorm.kronkel * (niv === 0 ? 0.3 : 1);
+            d.x += (r() - 0.5) * kr; d.z += (r() - 0.5) * kr; d.y += niv === 0 ? 0 : niv < 3 ? vorm.omhoog * 0.13 : -0.1; d.normalize();
+            p.addScaledVector(d, len / nseg);
+            // een zijtak onderweg
+            if(niv >= 1 && niv < MAXN && k >= 1 && r() < 0.42) groei(p, zwenk(d, 0.6 + r() * 0.5, r() * 6.28), len * (0.5 + r() * 0.15), rr * 0.6, niv + 1, 0);
+          }
+        }
+        buis(ringen, zijden);
+        const eindR = ringen[nseg].r;
+        if(niv < MAXN){
+          const n = niv === 0 ? vorm.hoofd : 2 + (r() < 0.45 ? 1 : 0), a0 = r() * 6.28;
+          for(let i = 0; i < n; i++){
+            const az = a0 + i / n * 6.28 + (r() - 0.5) * 0.7, hoek = niv === 0 ? vorm.spreid * (0.8 + r() * 0.4) : 0.42 + r() * 0.42;
+            groei(p, zwenk(d, hoek, az), len * (niv === 0 ? vorm.takLen * (0.85 + r() * 0.3) : 0.66 + r() * 0.12), eindR * 0.72, niv + 1, 0);
+          }
+          if(niv === 0 && vorm.door) groei(p, zwenk(d, 0.12, r() * 6.28), len * vorm.takLen * 0.8, eindR * 0.8, 1, 0);   // de stam loopt nog een stuk door
+        } else tips.push({p: p.clone(), d: d.clone()});
+      };
+      groei(V3(0, -0.25, 0), V3((r() - 0.5) * 0.08, 1, (r() - 0.5) * 0.08).normalize(), 2.6 + r() * 0.9, 0.27 + r() * 0.08, 0, 0);
+      const hout = new THREE.BufferGeometry();
+      hout.setAttribute('position', new THREE.Float32BufferAttribute(W.pos, 3)); hout.setAttribute('normal', new THREE.Float32BufferAttribute(W.nor, 3));
+      hout.setAttribute('uv', new THREE.Float32BufferAttribute(W.uv, 2)); hout.setIndex(W.idx);
+      // de kruin: waar zit het midden, en hoe groot is hij? (voor het licht op de bladeren)
+      const mid = V3(0, 0, 0); for(const t of tips) mid.add(t.p); mid.multiplyScalar(1 / Math.max(1, tips.length));
+      let straal = 1; for(const t of tips) straal = Math.max(straal, t.p.distanceTo(mid));
       const pos = [], nor = [], uv = [], kol = [];
-      const kruinY = h + 2.4, R = 3.6;
-      for(let i = 0; i < 170; i++){
-        let px, py, pz; do { px = r() * 2 - 1; py = r() * 2 - 1; pz = r() * 2 - 1; } while(px * px + py * py + pz * pz > 1);
-        // trek de plukjes een beetje naar de takuiteinden toe
-        const t0 = takken[i % takken.length], f = 0.35;
-        const cx = px * R * (1 - f) + t0[0] * f, cy = kruinY + py * R * 0.62 * (1 - f) + (t0[1] - kruinY) * f, cz = pz * R * (1 - f) + t0[2] * f;
-        const gr = 1.15 + r() * 0.8;
-        const qq = new THREE.Quaternion().setFromEuler(new THREE.Euler(r() * 6.3, r() * 6.3, r() * 6.3));
-        const ax = new THREE.Vector3(1, 0, 0).applyQuaternion(qq).multiplyScalar(gr / 2), ay = new THREE.Vector3(0, 1, 0).applyQuaternion(qq).multiplyScalar(gr / 2);
-        const n = new THREE.Vector3(cx, (cy - kruinY) * 1.4 + 0.6, cz).normalize();
-        const licht = 0.72 + 0.28 * Math.max(0, n.y) + (r() - 0.5) * 0.12;
-        const kk = [licht * (0.92 + r() * 0.12), licht, licht * (0.85 + r() * 0.1)];
-        const hoeken = [[-1, -1, 0, 0], [1, -1, 1, 0], [1, 1, 1, 1], [-1, -1, 0, 0], [1, 1, 1, 1], [-1, 1, 0, 1]];
-        for(const [sx, sy, u, w] of hoeken){ pos.push(cx + ax.x * sx + ay.x * sy, cy + ax.y * sx + ay.y * sy, cz + ax.z * sx + ay.z * sy); nor.push(n.x, n.y, n.z); uv.push(0.12 + u * 0.88, w); kol.push(...kk); }   // (links blijft het schorsvlakje vrij)
+      const perTip = KLEIN ? 3 : 4;
+      for(const t of tips) for(let c = 0; c < perTip; c++){
+        // een bladertakje: begint bij het twijgje en steekt naar buiten (het laatste hangt wat omlaag)
+        const dir = zwenk(t.d, c === 0 ? 0.15 : 0.5 + r() * 0.7, r() * 6.28); if(c === perTip - 1){ dir.y -= 0.5; dir.normalize(); }
+        const L = 1.5 + r() * 0.9, zij = zwenk(dir, Math.PI / 2, r() * 6.28).multiplyScalar(L * 0.5);
+        const voet = t.p.clone().addScaledVector(t.d, -0.25 * r()), top = voet.clone().addScaledVector(dir, L);
+        const cm = voet.clone().lerp(top, 0.6), uit = cm.clone().sub(mid), ver = Math.min(1, uit.length() / straal);
+        const n = uit.normalize().multiplyScalar(0.75).add(V3(0, 0.55, 0)).normalize();
+        const licht = (0.64 + 0.42 * ver) * (0.78 + 0.26 * Math.max(0, n.y)) + (r() - 0.5) * 0.1;
+        const kk = [licht * (0.9 + r() * 0.16), licht, licht * (0.82 + r() * 0.14)];
+        const H = [[voet, -1, 0, 0], [voet, 1, 1, 0], [top, 1, 1, 1], [voet, -1, 0, 0], [top, 1, 1, 1], [top, -1, 0, 1]];
+        for(const [q, sx, u, w] of H){ pos.push(q.x + zij.x * sx, q.y + zij.y * sx, q.z + zij.z * sx); nor.push(n.x, n.y, n.z); uv.push(u, w); kol.push(kk[0], kk[1], kk[2]); }
       }
-      { const p = stamGeo.attributes.position, n = stamGeo.attributes.normal;   // stam + takken erbij (uv op het schorsvlakje)
-        for(let i = 0; i < p.count; i++){ pos.push(p.getX(i), p.getY(i), p.getZ(i)); nor.push(n.getX(i), n.getY(i), n.getZ(i)); uv.push(0.04, 0.96); const l = 0.8 + 0.2 * Math.max(0, n.getX(i)); kol.push(l, l, l); } }
       const blad = new THREE.BufferGeometry();
       blad.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); blad.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
       blad.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); blad.setAttribute('color', new THREE.Float32BufferAttribute(kol, 3));
-      return {blad};
+      return {blad, hout, tint: vorm.tint};
     };
-    const soorten = [boomSoort(), boomSoort(), boomSoort()];
+    const soorten = [
+      boomSoort({hoofd: 4, spreid: 0.78, takLen: 1.05, omhoog: 1.0, kronkel: 0.36, door: true, tint: [0.92, 1.0, 0.88]}),    // breed, als een eik
+      boomSoort({hoofd: 3, spreid: 0.46, takLen: 1.3, omhoog: 1.7, kronkel: 0.24, door: true, tint: [1.0, 1.04, 0.84]}),     // hoog, als een iep
+      boomSoort({hoofd: 5, spreid: 0.98, takLen: 0.86, omhoog: 0.7, kronkel: 0.46, door: false, tint: [0.84, 0.96, 0.9]})    // laag en rond, als een esdoorn
+    ];
     const N = KLEIN ? 160 : 340, plekken = [[], [], []];
     const groepjes = []; for(let k = 0; k < 26; k++) groepjes.push([P.x0 + 8 + r() * (P.x1 - P.x0 - 16), P.z0 + 8 + r() * (P.z1 - P.z0 - 16), 10 + r() * 22]);
     for(let poging = 0, n = 0; poging < N * 10 && n < N; poging++){
@@ -2603,14 +2695,16 @@ function metKamers(mat, soort, texMeter, tint){
     }
     soorten.forEach((sz, i) => {
       const L = plekken[i]; if(!L.length) return;
-      const blad = new THREE.InstancedMesh(sz.blad, bladMat, L.length);
+      const blad = new THREE.InstancedMesh(sz.blad, bladMat, L.length), hout = new THREE.InstancedMesh(sz.hout, schorsMat, L.length);
       const c = new THREE.Color();
       L.forEach(([x, s, z, a], k) => {
         q4.setFromAxisAngle(new THREE.Vector3(0, 1, 0), a); sv.set(s, s * (0.9 + r() * 0.2), s); pv.set(x, hoogteOp(x, z) - 0.1, z);
-        m.compose(pv, q4, sv); blad.setMatrixAt(k, m);
-        c.setRGB(0.85 + r() * 0.3, 0.9 + r() * 0.2, 0.8 + r() * 0.2); blad.setColorAt(k, c);
+        m.compose(pv, q4, sv); blad.setMatrixAt(k, m); hout.setMatrixAt(k, m);
+        c.setRGB(sz.tint[0] * (0.88 + r() * 0.26), sz.tint[1] * (0.9 + r() * 0.2), sz.tint[2] * (0.84 + r() * 0.2)); blad.setColorAt(k, c);
       });
       blad.castShadow = true; blad.receiveShadow = true; groep.add(blad);
+      hout.castShadow = true; hout.receiveShadow = true; groep.add(hout);
+      blad.frustumCulled = false; hout.frustumCulled = false;   // de bomen staan overal in het park, niet alleen bij het nulpunt
     });
   }
   // delen samenvoegen tot één vorm: [geometrie, kleur, vasteUV?] — één tekenbeurt in plaats van vijf
@@ -3126,6 +3220,7 @@ function updateStad(dt, t){
   if(stadAnim.lichten){ const aan = (t % 1.6) < 0.5; for(const l of stadAnim.lichten) l.visible = aan; }
   if(stadAnim.vlam) stadAnim.vlam.material.emissiveIntensity = 0.55 + 0.1 * Math.sin(t * 3.1);
   STAD_UNI.uDonker.value = typeof onweerKracht === 'number' ? onweerKracht : 0;
+  if(stadAnim.boomUni){ stadAnim.boomUni.uTijd.value = t; stadAnim.boomUni.uWind.value = 1 + 3 * STAD_UNI.uDonker.value; }   // 🌳 de parkbomen wiegen (harder bij onweer)
 }
 // ═════════════════════════════════════════════════════════════════
 // 🏰 CASTLE DOOM (Brian 6 nov 2026: "maak dat er links van het eiland een paleis van Dr. Doom staat",
