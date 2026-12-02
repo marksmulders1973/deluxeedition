@@ -5971,6 +5971,11 @@ function verdiepingen(geb){
         const hoek = Math.atan2(ax * Math.cos(w.rot) - az * Math.sin(w.rot), ax * Math.sin(w.rot) + az * Math.cos(w.rot));
         const wil = (inWeg || (w.kijker && afst < 7)) && Math.abs(hoek) < 1.7 ? Math.max(-1.05, Math.min(1.05, hoek)) : 0;
         w.kijkHoek += (wil - w.kijkHoek) * Math.min(1, dt * 4);
+        if(w.hoofd){   // (heeft de mixer het hoofd dit beeldje niet opnieuw gezet, dan eerst terug naar de stand zonder draaiing)
+          const hq = w.hoofd.quaternion;
+          if(!w.hoofdBasis){ w.hoofdBasis = hq.clone(); w.hoofdEind = new THREE.Quaternion(9, 9, 9, 9); }
+          if(hq.x === w.hoofdEind.x && hq.y === w.hoofdEind.y && hq.z === w.hoofdEind.z && hq.w === w.hoofdEind.w) hq.copy(w.hoofdBasis); else w.hoofdBasis.copy(hq);
+        }
         if(w.hoofd && Math.abs(w.kijkHoek) > 0.01){
           w.hoofd.getWorldQuaternion(_wq);
           w.hoofd.quaternion.multiply(_wr.setFromAxisAngle(_wa.set(0, 1, 0).applyQuaternion(_wq.invert()), w.kijkHoek * 0.85));
@@ -5978,6 +5983,7 @@ function verdiepingen(geb){
         w.knipKlok -= dt; if(w.knipKlok <= 0){ w.knipKlok = 1.8 + Math.random() * 4; w.knip = 0.001; }
         let k = 0; if(w.knip > 0){ w.knip += dt; const u = w.knip / 0.2; k = u < 0.35 ? u / 0.35 : Math.max(0, 1 - (u - 0.35) / 0.65); if(u >= 1) w.knip = 0; }
         zetLid(w.KB, w.model.rustPos, k);
+        if(w.hoofd && w.hoofdEind) w.hoofdEind.copy(w.hoofd.quaternion);
       }
     }
   };
@@ -12099,7 +12105,8 @@ function updateSpelerModel(dt){
     if(a.snelheid > 0.01) a.actie.timeScale = zwemt ? 0.6 : (lucht ? 0 : Math.max(0.6, Math.min(1.75, sp / a.snelheid)));
   }
   // in de lucht: de sprong-houding (benen uit elkaar) vasthouden
-  if(lucht && A.sprinten && !S.inLucht){ A.sprinten.actie.time = A.sprinten.actie.getClip().duration * 0.28; }
+  // (ren je al, dan bevriest de pas waar hij is; anders zou de houding in één beeldje verspringen)
+  if(lucht && A.sprinten && !S.inLucht && A.sprinten.gewicht < 0.4){ A.sprinten.actie.time = A.sprinten.actie.getClip().duration * 0.28; }
   S.inLucht = lucht;
   S.mixer.update(dt);
   extraBewegingen(dt, lucht);
@@ -12153,6 +12160,14 @@ const _zq0 = new THREE.Quaternion(), _zq1 = new THREE.Quaternion(), _zq2 = new T
 function extraBewegingen(dt, lucht){
   const S = SPELER, B = S.B; if(!B) return;
   const t = performance.now() / 1000;
+  // 🐛 spring-glitch (Brian 2 dec: "soms als ik spring glitch ik helemaal"): in de lucht staat de
+  // opgenomen beweging stil. De mixer schrijft een bot dan NIET opnieuw (hij slaat het over als er
+  // niets verandert), dus onze extra draaiingen van het vorige beeldje bleven staan en telden elk
+  // beeldje op: armen en benen tolden rond. Nu onthouden we van elk bot de stand zonder extra's
+  // (basis) en met extra's (eind). Staat een bot nog precies op 'eind', dan heeft de mixer hem niet
+  // aangeraakt en zetten we hem eerst terug naar 'basis'.
+  if(!S.basisQ){ S.basisQ = {}; S.eindQ = {}; for(const n in B){ S.basisQ[n] = B[n].quaternion.clone(); S.eindQ[n] = new THREE.Quaternion(9, 9, 9, 9); } }
+  for(const n in B){ const q = B[n].quaternion, e = S.eindQ[n]; if(q.x === e.x && q.y === e.y && q.z === e.z && q.w === e.w) q.copy(S.basisQ[n]); else S.basisQ[n].copy(q); }
   S.groep.updateMatrixWorld(true);
   // de assen van het lijf in de wereld: opzij (links), vooruit, omhoog
   const Q = S.groep.getWorldQuaternion(new THREE.Quaternion());
@@ -12168,7 +12183,8 @@ function extraBewegingen(dt, lucht){
   S.land = Math.max(0, (S.land || 0) - dt * 3.2);
   const sp = S.sprong;
   if(sp > 0.01){
-    const omhoog = velY > 0 ? 1 : 0.6;                       // op weg omhoog trekt hij ze het hoogst op
+    S.omhoogZ = (S.omhoogZ === undefined ? 1 : S.omhoogZ) + ((velY > 0 ? 1 : 0.6) - (S.omhoogZ === undefined ? 1 : S.omhoogZ)) * Math.min(1, dt * 8);
+    const omhoog = S.omhoogZ;                                // op weg omhoog trekt hij ze het hoogst op (vloeiend, niet in één beeldje)
     for(const [z, k] of [['L', 1], ['R', 0.75]]){
       draaiW(B[z + '_Thigh'], ZIJ, -1.05 * sp * k * omhoog);
       draaiW(B[z + '_Calf'], ZIJ, 1.55 * sp * k * omhoog);
@@ -12178,7 +12194,8 @@ function extraBewegingen(dt, lucht){
     }
     draaiW(B.Spine, ZIJ, 0.12 * sp);
   }
-  const ld = S.land, lv = ld * ld * (3 - 2 * ld);
+  S.landZacht = (S.landZacht || 0) + (S.land - (S.landZacht || 0)) * Math.min(1, dt * 16);   // het doorveren komt er vloeiend in (niet in één beeldje)
+  const ld = S.landZacht, lv = ld * ld * (3 - 2 * ld);
   if(lv > 0.01){
     for(const z of ['L', 'R']){ draaiW(B[z + '_Thigh'], ZIJ, -0.75 * lv); draaiW(B[z + '_Calf'], ZIJ, 1.2 * lv); draaiW(B[z + '_Foot'], ZIJ, -0.45 * lv); draaiW(B[z + '_UpperArm'], ZIJ, -0.35 * lv); }
     draaiW(B.Spine, ZIJ, 0.25 * lv);
@@ -12299,6 +12316,7 @@ function extraBewegingen(dt, lucht){
   S.blikNu = S.blikNu || [0, 0];
   S.blikNu[0] += (S.blik[0] - S.blikNu[0]) * Math.min(1, dt * 14); S.blikNu[1] += (S.blik[1] - S.blikNu[1]) * Math.min(1, dt * 14);
   for(const n of ['REye', 'LEye']){ if(S.oogRust[n]) B[n].quaternion.copy(S.oogRust[n]); draaiW(B[n], OP, S.blikNu[0]); draaiW(B[n], ZIJ, S.blikNu[1]); }   // (eerst terug naar rust: anders tellen de draaiingen op)
+  for(const n in B) S.eindQ[n].copy(B[n].quaternion);   // (zie de spring-glitch bovenaan)
 }
 // de camera tijdelijk achter de speler zetten (vlak vóór het tekenen), en daarna terug
 const _oog = new THREE.Vector3(), _vw = new THREE.Vector3(), _rechts = new THREE.Vector3();
