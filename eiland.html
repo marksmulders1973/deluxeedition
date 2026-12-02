@@ -62,6 +62,14 @@
             background:rgba(0,0,0,0.45);border:1px solid rgba(255,255,255,0.25);border-radius:12px;padding:9px 14px;color:#fff;font-family:inherit}
   @media (pointer:coarse){ #itemShop{bottom:146px;left:18px} }   /* op de telefoon net boven het loop-rondje */
   #itemShop{cursor:pointer}
+  /* ── LOAD OUT (Brian 2 dec 2026): de knop staat er, net boven de ITEM SHOP; het scherm is nog leeg ── */
+  #loadOut{position:fixed;bottom:62px;left:14px;z-index:13;display:none;font-size:15px;font-weight:900;letter-spacing:1px;cursor:pointer;
+           background:rgba(0,0,0,0.45);border:1px solid rgba(255,255,255,0.25);border-radius:12px;padding:9px 14px;color:#fff;font-family:inherit}
+  @media (pointer:coarse){ #loadOut{bottom:194px;left:18px} }
+  #loadOutScherm{position:fixed;inset:0;z-index:45;display:none;background:#1b2230;overflow:auto;padding:22px 18px 30px;box-sizing:border-box}
+  #loadOutScherm h2{margin:6px 0 20px;text-align:center;color:#fff;font-size:clamp(24px,5vw,38px);font-weight:900;letter-spacing:3px}
+  #loadOutScherm p{text-align:center;color:#aebbd0;font-size:16px}
+  #loadOutDicht{position:fixed;top:14px;right:16px;width:46px;height:46px;border-radius:12px;border:0;background:rgba(0,0,0,0.4);color:#fff;font-size:22px;font-weight:900;cursor:pointer;z-index:46}
   /* het blauwe scherm van de shop: nog leeg, alleen een kruisje om terug te gaan */
   #shopScherm{position:fixed;inset:0;z-index:45;display:none;background:#1e63ff}
   #shopScherm{overflow:auto;padding:22px 18px 30px;box-sizing:border-box}
@@ -186,6 +194,11 @@
 <div id="zwemBalk">🏊 je zwemt!</div>
 <div id="doodScherm"><div class="kop">🔥 Je bent in de lava gevallen!</div><div class="sub">je begint zo weer op het strand…</div></div>
 <div id="geluidKnop">🔊</div>
+<button id="loadOut" type="button" tabindex="-1">🎒 LOAD OUT</button>
+<div id="loadOutScherm"><button id="loadOutDicht" type="button" title="terug naar het eiland">✕</button>
+  <h2>🎒 LOAD OUT</h2>
+  <p>Hier is nog niets te kiezen.</p>
+</div>
 <button id="itemShop" type="button" tabindex="-1">🛒 ITEM SHOP</button>
 <div id="shopScherm"><button id="shopDicht" type="button" title="terug naar het eiland">✕</button>
   <h2>🛒 ITEM SHOP</h2>
@@ -9782,7 +9795,7 @@ document.addEventListener('mousemove', e => {
 // telefoon: vegen op de rechterhelft = kijken
 const kijkVingers = new Map();
 addEventListener('touchstart', e => {
-  if(e.target.closest && e.target.closest('#joy,#springKnop,#slaKnop,#craftKnop,#crafter,#geluidKnop,#itemShop,#shopScherm,#start,#winscherm,#thuis')) return;
+  if(e.target.closest && e.target.closest('#joy,#springKnop,#slaKnop,#craftKnop,#crafter,#geluidKnop,#itemShop,#shopScherm,#loadOut,#loadOutScherm,#start,#winscherm,#thuis')) return;
   for(const t of e.changedTouches){
     if(t.clientX > innerWidth/2) kijkVingers.set(t.identifier, {x: t.clientX, y: t.clientY});
   }
@@ -10232,6 +10245,17 @@ document.getElementById('geluidKnop').addEventListener('click', () => {
   if(zeeGain) zeeGain.gain.value = geluidAan ? 0.11 : 0;
   document.getElementById('geluidKnop').textContent = geluidAan ? '🔊' : '🔇';
 });
+// LOAD OUT (Brian 2 dec 2026): klik = een donker scherm over het hele spel, kruisje of Esc = terug. Er staat nog niets in.
+document.getElementById('loadOut').addEventListener('click', (e) => {
+  e.currentTarget.blur();
+  if(document.pointerLockElement) document.exitPointerLock();
+  document.getElementById('loadOutScherm').style.display = 'block';
+});
+document.getElementById('loadOutDicht').addEventListener('click', (e) => {
+  e.stopPropagation(); e.currentTarget.blur();
+  document.getElementById('loadOutScherm').style.display = 'none';
+});
+addEventListener('keydown', (e) => { if(e.code === 'Escape') document.getElementById('loadOutScherm').style.display = 'none'; });
 // ITEM SHOP (Brian 13 nov): klik = een blauw scherm over het hele spel, kruisje = terug. Er staat nog niets in.
 document.getElementById('itemShop').addEventListener('click', (e) => {
   e.currentTarget.blur();
@@ -10251,7 +10275,7 @@ let gestart = false, vorigeTijd = 0, schaduwTeller = 0;
 document.querySelector('#start .knop').addEventListener('click', () => {
   gestart = true; apToon();
   document.getElementById('start').style.display = 'none';
-  for(const id of ['thuis','teller','geluidKnop','houtTeller','itemShop']) document.getElementById(id).style.display = 'block';
+  for(const id of ['thuis','teller','geluidKnop','houtTeller','itemShop','loadOut']) document.getElementById(id).style.display = 'block';
   toonHout();
   updateTeller();
   startGeluid();
