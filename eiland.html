@@ -5920,8 +5920,120 @@ function verdiepingen(geb){
     return null;
   }
   const _wq = new THREE.Quaternion(), _wa = new THREE.Vector3(), _wr = new THREE.Quaternion();
+  // ═════ GESLAGEN WORDEN (Brian 2 dec: "als je een npc slaat heb je een animatie dat hij geslagen wordt") ═════
+  // Sla je iemand op straat, dan komt de klap aan op het moment dat je vuist er is (0,27 s na de klik):
+  //  • klap 1 en 2: hij wankelt achteruit, zijn bovenlijf en hoofd klappen naar achteren, zijn armen
+  //    vliegen omhoog, en dan vangt hij zich weer op
+  //  • klap 3: KNOCK-OUT — hij valt achterover, blijft even liggen, krabbelt overeind en rent weg
+  // Bij elke klap: een flits van sterretjes, een doffe klap en een korte schok in het beeld.
+  const _ka = new THREE.Vector3(), _kd = new THREE.Vector3(), _kq = new THREE.Quaternion();
+  const KLAP_BOTTEN = ['Bip01_Spine1', 'Bip01_Neck', 'Bip01_L_UpperArm', 'Bip01_R_UpperArm', 'Bip01_L_Forearm', 'Bip01_R_Forearm'];
+  // een bot dat we ná de mixer verdraaien: eerst zeker weten dat hij op zijn stand zónder verdraaiing staat
+  function klapBot(w, n){
+    const b = w.KB[n]; if(!b) return null;
+    const G = w.klapQ || (w.klapQ = {}); let g = G[n];
+    if(!g) g = G[n] = {bot: b, basis: b.quaternion.clone(), eind: new THREE.Quaternion(9, 9, 9, 9)};
+    const q = b.quaternion, e = g.eind;
+    if(q.x === e.x && q.y === e.y && q.z === e.z && q.w === e.w) q.copy(g.basis); else g.basis.copy(q);
+    return b;
+  }
+  function draaiWereld(b, as, hoek){
+    if(!b || !hoek) return;
+    b.parent.getWorldQuaternion(_wq); _wa.copy(as).applyQuaternion(_wq.invert());
+    b.quaternion.premultiply(_wr.setFromAxisAngle(_wa.normalize(), hoek));
+  }
+  // sterretjes op de plek van de klap
+  const klapFx = [];
+  function klapFlits(x, y, z, groot){
+    for(let i = 0; i < (groot ? 12 : 7); i++){
+      let sp = klapFx.find(q => !q.visible);
+      if(!sp){ if(klapFx.length >= 40) break; sp = new THREE.Sprite(new THREE.SpriteMaterial({map: rookTex, transparent: true, depthWrite: false, color: 0xfff3b0})); scene.add(sp); klapFx.push(sp); }
+      const a = Math.random() * 6.283, b = (Math.random() - 0.3) * 2, v = (1.5 + Math.random() * 2.5) * (groot ? 1.4 : 1);
+      sp.position.set(x, y, z); sp.userData = {v: [Math.cos(a) * v, b * v * 0.6 + 1, Math.sin(a) * v], t: 0, m: 0.12 + Math.random() * 0.16};
+      sp.material.color.setHex(i % 3 === 0 ? 0xffffff : 0xffe066); sp.visible = true;
+    }
+  }
+  function updateKlapFx(dt){
+    for(const sp of klapFx){
+      if(!sp.visible) continue;
+      const u = sp.userData; u.t += dt; if(u.t > 0.45){ sp.visible = false; continue; }
+      sp.position.x += u.v[0] * dt; sp.position.y += u.v[1] * dt; sp.position.z += u.v[2] * dt;
+      const f = u.t / 0.45, m = u.m * (1 + f * 1.5); sp.scale.set(m, m, 1); sp.material.opacity = 0.95 * (1 - f * f);
+    }
+  }
+  // wie staat er vlak voor je? Die krijgt zo meteen de klap. (aangeroepen als jij slaat)
+  BINNEN.slaMens = () => {
+    if(!STRAAT.lijst.length || KANTOOR.actief) return false;
+    const px = camera.position.x, pz = camera.position.z, fx = -Math.sin(yaw), fz = -Math.cos(yaw);
+    if(Math.abs(spelerY - STOEP_Y) > 1.5) return false;
+    let best = null, bd = 2.3;
+    for(const w of STRAAT.lijst){
+      if(!w.groep.visible || w.val !== undefined) continue;
+      const dx = w.x + (w.ox || 0) - px, dz = w.z + (w.oz || 0) - pz, d = Math.hypot(dx, dz);
+      if(d > bd || (dx * fx + dz * fz) / (d || 1) < 0.45) continue;
+      best = w; bd = d;
+    }
+    if(!best) return false;
+    best.klapWacht = 0.27; best.duwX = fx; best.duwZ = fz;
+    return true;
+  };
+  function geraakt(w, dt){
+    // de klap komt aan
+    if(w.klapWacht > 0){
+      w.klapWacht -= dt;
+      if(w.klapWacht <= 0){
+        w.klappen = (w.klappen || 0) + 1; w.v = 0; w.ovx = w.duwX * 3.4; w.ovz = w.duwZ * 3.4;
+        const ko = w.klappen >= 3;
+        if(ko){ w.klappen = 0; w.val = 0; w.wankel = undefined; } else { w.wankel = 0; }
+        klapFlits(w.x + (w.ox || 0) - w.duwX * 0.2, STOEP_Y + 1.45, w.z + (w.oz || 0) - w.duwZ * 0.2, ko);
+        try { geluidKlop(); } catch(e){}
+        try { schok = Math.max(schok, ko ? 0.5 : 0.25); } catch(e){}
+        try { zeg(ko ? '💥 KNOCK-OUT!' : '👊 RAAK!'); } catch(e){}
+      }
+    }
+    // hij schuift achteruit door de klap, en loopt daarna vanzelf terug naar zijn lijn
+    if(w.ovx || w.ovz || w.ox || w.oz){
+      w.ox = (w.ox || 0) + (w.ovx || 0) * dt; w.oz = (w.oz || 0) + (w.ovz || 0) * dt;
+      const rem = Math.exp(-dt * 6); w.ovx = (w.ovx || 0) * rem; w.ovz = (w.ovz || 0) * rem;
+      if(w.wankel === undefined && w.val === undefined){ const terug = Math.exp(-dt * 1.2); w.ox *= terug; w.oz *= terug; if(Math.abs(w.ox) + Math.abs(w.oz) < 0.01){ w.ox = 0; w.oz = 0; } }
+    }
+    if(w.vlucht > 0) w.vlucht -= dt;
+    // de as waar hij omheen naar achteren klapt (dwars op de richting van de klap)
+    _ka.set(w.duwZ || 0, 0, -(w.duwX || 0)); _kd.set(w.duwX || 0, 0, w.duwZ || 1);
+    let kracht = 0, armen = 0, kantel = 0;
+    if(w.wankel !== undefined){
+      w.wankel += dt; const T = w.wankel, u = Math.min(1, T / 0.95);
+      kracht = Math.min(1, T / 0.07) * Math.pow(1 - u, 1.6) * (1 + 0.25 * Math.sin(T * 16));   // snel erin, wiebelend eruit
+      armen = Math.min(1, T / 0.1) * Math.pow(1 - u, 1.2);
+      if(T >= 0.95){ w.wankel = undefined; w.vlucht = 2.5; }
+    } else if(w.val !== undefined){
+      w.val += dt; const T = w.val;
+      if(T < 0.55){ kantel = Math.pow(T / 0.55, 2); if(!w.dreun && T > 0.5){ w.dreun = true; try { geluidKlop(); schok = Math.max(schok, 0.6); } catch(e){} } }
+      else if(T < 3.2) kantel = 1 + 0.02 * Math.sin(T * 5) * Math.max(0, 1 - (T - 0.55) * 3);
+      else if(T < 4.1){ const g = (T - 3.2) / 0.9; kantel = 1 - g * g * (3 - 2 * g); }
+      else { w.val = undefined; w.dreun = false; w.vlucht = 7; try { zeg('🏃 Hij rent weg!'); } catch(e){} }
+      kracht = Math.min(1, T / 0.07) * Math.max(0, 1 - T / 0.6) * 0.8; armen = T < 3.2 ? Math.min(1, T / 0.12) : Math.max(0, 1 - (T - 3.2) / 0.6);
+    }
+    // de botten (ook als er niets aan de hand is: dan staan ze gewoon op hun eigen stand)
+    const ru = klapBot(w, 'Bip01_Spine1'), nk = klapBot(w, 'Bip01_Neck'), la = klapBot(w, 'Bip01_L_UpperArm'), ra = klapBot(w, 'Bip01_R_UpperArm'), lo = klapBot(w, 'Bip01_L_Forearm'), ro = klapBot(w, 'Bip01_R_Forearm');
+    if(kracht > 0.002 || armen > 0.002){
+      draaiWereld(ru, _ka, 0.42 * kracht); draaiWereld(nk, _ka, 0.55 * kracht);        // bovenlijf en hoofd klappen naar achteren
+      draaiWereld(la, _kd, 1.05 * armen * ARM_KANT); draaiWereld(ra, _kd, -1.05 * armen * ARM_KANT);   // de armen vliegen opzij omhoog
+      draaiWereld(lo, _ka, -0.5 * armen); draaiWereld(ro, _ka, -0.5 * armen);
+    }
+    if(w.klapQ) for(const n in w.klapQ) w.klapQ[n].eind.copy(w.klapQ[n].bot.quaternion);
+    // omvallen: het hele lijf kantelt om zijn voeten
+    if(kantel > 0.001){
+      w.groep.quaternion.premultiply(_kq.setFromAxisAngle(_ka.normalize(), kantel * Math.PI / 2));
+      w.groep.position.y = STOEP_Y + 0.13 * Math.min(1, kantel);
+    }
+    const vlek = w.groep.children[1]; if(vlek) vlek.visible = kantel < 0.15;
+  }
+  const ARM_KANT = 1;
+
   BINNEN.straatMensen = (dt, t) => {
     const px = camera.position.x, pz = camera.position.z;
+    updateKlapFx(dt);
     if(!STRAAT.anim){ if(gestart && !STRAAT.laden && STADPLAN.gewicht(px, pz) > 0.15) laadLoopAnims(); return; }
     if(!mensModellen || !mensModellen.length) return;
     const tonen = gestart && !KANTOOR.actief, L = STRAAT.lijst;
@@ -5940,13 +6052,14 @@ function verdiepingen(geb){
         if(w.wacht > 0){ w.groep.visible = false; continue; }
         const pl = zoekPlek(false);
         if(!pl){ w.wacht = 0.5; w.groep.visible = false; continue; }
-        Object.assign(w, pl); w.v = w.v0; ax = px - w.x; az = pz - w.z; afst = Math.hypot(ax, az);
+        Object.assign(w, pl); w.v = w.v0; w.ox = w.oz = w.ovx = w.ovz = 0; w.wankel = w.val = undefined; w.klappen = 0; w.vlucht = 0; ax = px - w.x; az = pz - w.z; afst = Math.hypot(ax, az);
       }
       w.groep.visible = true;
       // sta jij in de weg? of loopt er iemand langzamer vlak voor me?
       const voor = ax * w.dx + az * w.dz, zij = Math.abs(ax * w.dz - az * w.dx);
       const inWeg = voor > 0 && voor < 1.7 && zij < 0.75 && Math.abs(spelerY - STOEP_Y) < 1.5;
-      let doelV = inWeg ? 0 : w.v0;
+      let doelV = inWeg ? 0 : w.v0 * (w.vlucht > 0 ? 2.3 : 1);
+      if(w.wankel !== undefined || w.val !== undefined) doelV = 0;
       for(const o of L){
         if(o === w || o.blok !== w.blok || o.richting !== w.richting) continue;
         const ox = o.x - w.x, oz = o.z - w.z, ov = ox * w.dx + oz * w.dz;
@@ -5960,7 +6073,7 @@ function verdiepingen(geb){
       if(w.rot === null) w.rot = doelRot;
       let dr = doelRot - w.rot; while(dr > Math.PI) dr -= Math.PI * 2; while(dr < -Math.PI) dr += Math.PI * 2;
       w.rot += dr * Math.min(1, dt * 5);
-      w.groep.position.set(w.x, STOEP_Y, w.z); w.groep.rotation.y = w.rot;
+      w.groep.position.set(w.x + (w.ox || 0), STOEP_Y, w.z + (w.oz || 0)); w.groep.rotation.set(0, w.rot, 0);
       // de beweging: lopen of stilstaan, en zo snel dat de voeten niet over de stoep glijden
       const g = Math.max(0, Math.min(1, w.v / 0.45));
       w.lopen.setEffectiveWeight(g); w.stil.setEffectiveWeight(1 - g);
@@ -5985,6 +6098,7 @@ function verdiepingen(geb){
         zetLid(w.KB, w.model.rustPos, k);
         if(w.hoofd && w.hoofdEind) w.hoofdEind.copy(w.hoofd.quaternion);
       }
+      geraakt(w, dt);
     }
   };
   // één werkplek: bureau met twee schermen, toetsenbord, muis; de gebruiker zit aan de +z kant
@@ -8006,6 +8120,7 @@ function slaMetVuist(){
   const nu = performance.now() / 1000;
   if(nu - slagTijd < 0.32) return;                        // niet sneller dan je arm kan
   slagTijd = nu;
+  if(BINNEN.slaMens && BINNEN.slaMens()) return;          // 🥊 er staat iemand voor je: die krijgt de klap
   const boom = boomVoorJe();
   if(!boom){
     const steen = steenVoorJe();
