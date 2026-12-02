@@ -68,7 +68,10 @@
   @media (pointer:coarse){ #loadOut{bottom:194px;left:18px} }
   /* v2 (Brian 2 dec): geen scherm meer. Klik = het spel staat stil en je ziet een half doorzichtig zwart rondje. */
   #loadOutPauze{position:fixed;inset:0;z-index:44;display:none;align-items:center;justify-content:center;cursor:pointer}
-  #loadOutRondje{width:min(46vmin,340px);height:min(46vmin,340px);border-radius:50%;background:rgba(0,0,0,0.5)}
+  #loadOutRondje{width:min(46vmin,340px);height:min(46vmin,340px);border-radius:50%;background:rgba(0,0,0,0.5);position:relative;cursor:default}
+  /* v3 (Brian 2 dec): zes grijze cirkels in het rondje, netjes in een kring (om de 60 graden) */
+  .loadVak{position:absolute;width:25%;height:25%;border-radius:50%;background:#8d9299;border:2px solid rgba(255,255,255,0.35);box-sizing:border-box;
+           left:calc(50% + var(--x) * 32% - 12.5%);top:calc(50% + var(--y) * 32% - 12.5%)}
   /* het blauwe scherm van de shop: nog leeg, alleen een kruisje om terug te gaan */
   #shopScherm{position:fixed;inset:0;z-index:45;display:none;background:#1e63ff}
   #shopScherm{overflow:auto;padding:22px 18px 30px;box-sizing:border-box}
@@ -194,7 +197,7 @@
 <div id="doodScherm"><div class="kop">🔥 Je bent in de lava gevallen!</div><div class="sub">je begint zo weer op het strand…</div></div>
 <div id="geluidKnop">🔊</div>
 <button id="loadOut" type="button" tabindex="-1">🎒 LOAD OUT</button>
-<div id="loadOutPauze"><div id="loadOutRondje"></div></div>
+<div id="loadOutPauze"><div id="loadOutRondje"><div class="loadVak" style="--x:0.0000;--y:-1.0000"></div><div class="loadVak" style="--x:0.8660;--y:-0.5000"></div><div class="loadVak" style="--x:0.8660;--y:0.5000"></div><div class="loadVak" style="--x:0.0000;--y:1.0000"></div><div class="loadVak" style="--x:-0.8660;--y:0.5000"></div><div class="loadVak" style="--x:-0.8660;--y:-0.5000"></div></div></div>
 <button id="itemShop" type="button" tabindex="-1">🛒 ITEM SHOP</button>
 <div id="shopScherm"><button id="shopDicht" type="button" title="terug naar het eiland">✕</button>
   <h2>🛒 ITEM SHOP</h2>
@@ -10253,6 +10256,7 @@ function zetPauze(aan){
 }
 document.getElementById('loadOut').addEventListener('click', (e) => { e.stopPropagation(); e.currentTarget.blur(); zetPauze(!gepauzeerd); });
 document.getElementById('loadOutPauze').addEventListener('click', (e) => { e.stopPropagation(); zetPauze(false); });
+document.getElementById('loadOutRondje').addEventListener('click', (e) => { e.stopPropagation(); });   // klikken ín het rondje doet (nog) niets, ook niet verder spelen
 addEventListener('keydown', (e) => { if(e.code === 'Escape' && gepauzeerd) zetPauze(false); });
 // ITEM SHOP (Brian 13 nov): klik = een blauw scherm over het hele spel, kruisje = terug. Er staat nog niets in.
 document.getElementById('itemShop').addEventListener('click', (e) => {
