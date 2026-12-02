@@ -12071,13 +12071,21 @@ function updateSpelerModel(dt){
   for(const h of handen) h.visible = !S.derde;
   if(!tonen){ if(camera.fov !== 72){ camera.fov = 72; camera.updateProjectionMatrix(); } return; }
   const voet = new THREE.Vector3(camera.position.x, spelerY, camera.position.z);
-  const v = Math.hypot(voet.x - S.vorige.x, voet.z - S.vorige.z) / Math.max(dt, 0.001);
+  const stapX = voet.x - S.vorige.x, stapZ = voet.z - S.vorige.z;
+  const v = Math.hypot(stapX, stapZ) / Math.max(dt, 0.001);
   S.vorige.copy(voet);
   S.snelheid += (Math.min(v, 20) - S.snelheid) * Math.min(1, dt * 7);
   S.groep.position.copy(voet);
   // het lijf draait naar waar je heen kijkt (zoals in Fortnite), zacht
-  let dy = (yaw + Math.PI) - S.kijkYaw; while(dy > Math.PI) dy -= Math.PI * 2; while(dy < -Math.PI) dy += Math.PI * 2;
-  if(S.snelheid > 0.3 || Math.abs(dy) > 1.2) S.kijkYaw += dy * Math.min(1, dt * 10);
+  // v2 (Brian 2 dec: "als je naar voren kijkt en naar links loopt moet hij draaien, en je kan
+  // nog steeds naar voren kijken"): het lijf draait naar de kant waar je HEEN LOOPT. De camera
+  // blijft kijken waar jij kijkt, en het hoofd van je poppetje kijkt daar ook naartoe (zie
+  // extraBewegingen). Sta je stil of sla je, dan draait het lijf naar waar je kijkt.
+  const loopt = v > 0.4 && v < 30 && S.snelheid > 0.3, slaatNu = performance.now() / 1000 - slagTijd < 0.75;
+  if(loopt) S.loopYaw = Math.atan2(stapX, stapZ);
+  const doelYaw = (loopt && !slaatNu && S.loopYaw !== undefined) ? S.loopYaw : yaw + Math.PI;
+  let dy = doelYaw - S.kijkYaw; while(dy > Math.PI) dy -= Math.PI * 2; while(dy < -Math.PI) dy += Math.PI * 2;
+  if(loopt || slaatNu || Math.abs(dy) > 1.2) S.kijkYaw += dy * Math.min(1, dt * (slaatNu ? 16 : 9));
   S.groep.rotation.y = S.kijkYaw;
   // zwemmen: plat in het water, met een rustige beweging; anders rechtop
   // (gezicht naar beneden, hoofd vooruit; het kantelpunt ligt bij de heupen zodat hij in het water blijft)
@@ -12301,6 +12309,13 @@ function extraBewegingen(dt, lucht){
         for(let vf = 1; vf <= 4; vf++) for(const lid of ['', '1', '2']) draaiW(B[z + '_Finger' + vf + lid], _zp, krul);
       }
     }
+  }
+  // ── het hoofd (en een beetje de romp) kijkt waar JIJ kijkt, ook als het lijf een andere kant op loopt ──
+  {
+    let rel = (yaw + Math.PI) - S.kijkYaw; while(rel > Math.PI) rel -= Math.PI * 2; while(rel < -Math.PI) rel += Math.PI * 2;
+    const wil = Math.abs(rel) > 2.0 ? 0 : Math.max(-1.25, Math.min(1.25, rel));   // loop je naar de camera toe, dan kijkt hij gewoon vooruit
+    S.hoofdDraai = (S.hoofdDraai || 0) + (wil * (1 - (S.zwem || 0)) - (S.hoofdDraai || 0)) * Math.min(1, dt * 8);
+    if(Math.abs(S.hoofdDraai) > 0.01){ draaiW(B.Spine, OP, S.hoofdDraai * 0.25); draaiW(B.Head, OP, S.hoofdDraai * 0.6); }
   }
   // ── leunen in de bocht: hoe sneller en scherper, hoe schuiner ──
   const draai = S.kijkYaw - (S.vorigeYaw === undefined ? S.kijkYaw : S.vorigeYaw); S.vorigeYaw = S.kijkYaw;
