@@ -12117,7 +12117,18 @@ function draaiW(bot, as, hoek){
 // de baan van de hand in de borstcrawl, in armlengtes vanaf de schouder:
 // [moment in de slag, opzij, richting hoofd, richting borst (= omlaag als je plat ligt)]
 const VUIST_KANT = -1;     // welke kant de vingers op krullen (−1 = naar de handpalm; +1 gaf een klauw naar boven)
-const SLAG_DUUR = 0.42;   // zo lang duurt één vuistslag van je poppetje (seconden)
+const SLAG_DUUR = 0.62;   // zo lang duurt één zwaai van je poppetje (seconden)
+// de baan van de vuist bij een zwaai, in armlengtes vanaf de schouder:
+// [moment, opzij naar buiten, omhoog, naar voren]
+const ZWAAI_BAAN = [
+  [0.00, 0.12, -0.30, 0.42],    // dekking: vuist voor de borst
+  [0.22, 0.62, 0.02, -0.22],    // uithalen: de vuist gaat naar achteren, naast je schouder
+  [0.34, 0.70, 0.04, 0.30],     // de wijde boog van opzij (elleboog nog gebogen)
+  [0.44, 0.22, 0.02, 0.95],     // RAAK: recht voor je
+  [0.58, -0.48, -0.08, 0.68],   // doorzwaaien tot voorbij je andere schouder
+  [0.80, 0.00, -0.28, 0.46],
+  [1.00, 0.12, -0.30, 0.42]     // terug in de dekking
+];
 const ZWEM_BAAN = [
   [0.00, 0.02, 0.97, 0.05],    // insteken: de arm gestrekt voor je
   [0.12, 0.03, 0.90, 0.22],    // water pakken
@@ -12128,11 +12139,13 @@ const ZWEM_BAAN = [
   [0.80, 0.45, 0.00, -0.30],   // terug naar voren: hand naast je schouder, elleboog hoog
   [0.92, 0.12, 0.75, -0.12]    // reiken, vlak boven het water
 ];
-function zwemBaan(u, uit){
-  const K = ZWEM_BAAN, n = K.length;
-  let i = n - 1; for(let q = 0; q < n; q++) if(u >= K[q][0]) i = q;
-  const t1 = K[i][0], t2 = i === n - 1 ? 1 + K[0][0] : K[i + 1][0], f = Math.max(0, Math.min(1, (u - t1) / (t2 - t1)));
-  const p0 = K[(i + n - 1) % n], p1 = K[i], p2 = K[(i + 1) % n], p3 = K[(i + 2) % n], f2 = f * f, f3 = f2 * f;
+function zwemBaan(u, uit, K = ZWEM_BAAN, rond = true){
+  const n = K.length;
+  let i = rond ? n - 1 : 0; for(let q = 0; q < n; q++) if(u >= K[q][0]) i = q;
+  if(!rond) i = Math.min(i, n - 2);
+  const t1 = K[i][0], t2 = (rond && i === n - 1) ? 1 + K[0][0] : K[i + 1][0], f = Math.max(0, Math.min(1, (u - t1) / (t2 - t1)));
+  const kies = (j) => rond ? K[(j + n) % n] : K[Math.max(0, Math.min(n - 1, j))];
+  const p0 = kies(i - 1), p1 = K[i], p2 = kies(i + 1), p3 = kies(i + 2), f2 = f * f, f3 = f2 * f;
   const cr = (a, b, c, d) => 0.5 * ((2 * b) + (-a + c) * f + (2 * a - 5 * b + 4 * c - d) * f2 + (-a + 3 * b - 3 * c + d) * f3);   // een vloeiende lijn door de punten
   return uit.set(cr(p0[1], p1[1], p2[1], p3[1]), cr(p0[2], p1[2], p2[2], p3[2]), cr(p0[3], p1[3], p2[3], p3[3]));
 }
@@ -12225,20 +12238,26 @@ function extraBewegingen(dt, lucht){
     draaiW(B.Head, ZIJ, (-0.3 * cr - 0.12 * tr) * zw + 0.2 * adem);
     S.groep.position.y += (0.025 * Math.sin(uL * 12.566) * cr + 0.045 * Math.sin(tt) * tr) * zw;   // het lijf deint mee met de slag
   }
-  // ── slaan (Brian 2 dec: "als je op het vuistje klikt dat je slaat") ──
-  // Je poppetje sloeg nog niet: alleen de losse armen van 'door je eigen ogen' bewogen. Nu:
-  // de rechtervuist komt eerst voor de borst (dekking), schiet dan recht naar voren op
-  // schouderhoogte terwijl de romp meedraait, en komt weer terug. De linkervuist blijft als
-  // dekking voor de kin. Heb je de pickaxe vast, dan wordt het een hak van boven naar beneden.
+  // ── slaan (Brian 2 dec: "als je op het vuistje klikt dat je slaat", daarna: "dat je echt zwaait") ──
+  // Een echte ZWAAI, geen duwtje: eerst haal je uit (de vuist gaat naar achteren, je romp draait
+  // mee naar achteren), dan zwaait de vuist in een wijde boog van opzij naar voren, je romp en
+  // heupen draaien er vol in, en de vuist zwaait door tot voorbij je andere schouder. Daarna kom
+  // je terug in je dekking. De linkervuist blijft voor je kin. Met de pickaxe vast wordt het een
+  // hak van boven naar beneden.
   {
     const sl = t - slagTijd;
     if(sl >= 0 && sl < SLAG_DUUR && (S.zwem || 0) < 0.5 && BINNEN.ik){
       const f = sl / SLAG_DUUR;
-      const w = Math.min(1, f / 0.1, (1 - f) / 0.3);                                   // vloeiend erin en eruit
-      const uit = f < 0.34 ? Math.pow(f / 0.34, 1.6) : Math.pow(1 - (f - 0.34) / 0.66, 1.4);   // snel uit, rustiger terug
+      const w = Math.min(1, f / 0.08, (1 - f) / 0.25);                                 // vloeiend erin en eruit
       const hak = !!pickaxeVast;
-      draaiW(B.Spine, OP, (hak ? 0.12 : 0.38) * uit * w);                              // de romp draait mee: de schouder gaat naar voren
-      if(hak) draaiW(B.Spine, ZIJ, 0.3 * uit * w);                                     // bij hakken buig je voorover
+      const uit = f < 0.4 ? Math.pow(f / 0.4, 1.6) : Math.pow(1 - (f - 0.4) / 0.6, 1.4);   // (voor de hak) snel uit, rustiger terug
+      // hoe ver is de romp gedraaid? eerst naar achteren (uithalen), dan er vol in
+      const stuk = (u, K) => { let i = 0; for(let q = 0; q < K.length - 1; q++) if(u >= K[q][0]) i = q; const g = Math.max(0, Math.min(1, (u - K[i][0]) / (K[i + 1][0] - K[i][0]))), gs = g * g * (3 - 2 * g); return K[i][1] + (K[i + 1][1] - K[i][1]) * gs; };
+      const draaiing = hak ? 0.12 * uit : stuk(f, [[0, 0], [0.22, -0.5], [0.44, 0.55], [0.58, 0.8], [1, 0]]);
+      draaiW(B.Pelvis, OP, draaiing * 0.35 * w);                                       // de heupen draaien mee
+      draaiW(B.Spine, OP, draaiing * 0.65 * w);
+      draaiW(B.Spine, ZIJ, (hak ? 0.3 * uit : 0.16 * Math.max(0, draaiing)) * w);       // en je leunt in de klap
+      const haak = hak ? 0 : Math.pow(Math.sin(Math.PI * Math.max(0, Math.min(1, (f - 0.08) / 0.62))), 2);   // tijdens de zwaai staat de elleboog naar buiten
       for(const [z, k] of [['R', -1], ['L', 1]]){
         const bo = B[z + '_UpperArm'], on = B[z + '_Forearm'], ha = B[z + '_Hand']; if(!bo || !on || !ha) continue;
         _zq0.copy(bo.quaternion); _zq1.copy(on.quaternion);
@@ -12246,15 +12265,16 @@ function extraBewegingen(dt, lucht){
         if(!S.armLang){ on.getWorldPosition(_zd); ha.getWorldPosition(_zp); S.armLang = _zd.distanceTo(_zs) + _zp.distanceTo(_zd); }
         if(z === 'R'){
           if(hak){ _zd.set(k * 0.1 - k * 0.15 * uit, 0.8 - 1.0 * uit, 0.3 + 0.6 * uit); }           // van boven je hoofd naar voren-omlaag
-          else { _zd.set(k * 0.12 - k * 0.24 * uit, -0.3 + 0.32 * uit, 0.42 + 0.56 * uit); }        // van de borst recht naar voren
-        } else _zd.set(k * 0.1, -0.22 + 0.04 * uit, 0.45 - 0.08 * uit);                             // de andere vuist: dekking voor de kin
+          else { zwemBaan(f, _zd, ZWAAI_BAAN, false); _zd.x *= k; }                                  // de boog van de zwaai
+        } else _zd.set(k * 0.1, -0.22 + 0.05 * haak, 0.45 - 0.1 * haak);                            // de andere vuist: dekking voor de kin
         _zd.multiplyScalar(S.armLang).applyQuaternion(Q).add(_zs);
-        _zp.set(k * 0.55, -1, -0.25).applyQuaternion(Q);                                           // de elleboog wijst omlaag en iets naar buiten
+        const hk = z === 'R' ? haak : 0;
+        _zp.set(k * (0.55 + 0.45 * hk), -1 + 1.15 * hk, -0.25 - 0.15 * hk).applyQuaternion(Q);      // de elleboog: omlaag in de dekking, naar buiten in de zwaai
         BINNEN.ik(bo, on, ha, _zd, _zp);
         const ww = z === 'R' ? w : w * 0.85;
         _zq2.copy(bo.quaternion); bo.quaternion.copy(_zq0).slerp(_zq2, ww); _zq2.copy(on.quaternion); on.quaternion.copy(_zq1).slerp(_zq2, ww); bo.updateMatrixWorld(true);
       }
-      draaiW(B.Head, OP, -(hak ? 0.1 : 0.3) * uit * w);                                // het hoofd blijft naar voren kijken
+      draaiW(B.Head, OP, -draaiing * 0.8 * w);                                         // het hoofd blijft naar voren kijken
       // vuisten: de vingers krullen naar de handpalm (om de as dwars door de knokkels)
       for(const [z, k] of [['R', -1], ['L', 1]]){
         const ha = B[z + '_Hand'], f2 = B[z + '_Finger2'], f0 = B[z + '_Finger0']; if(!ha || !f2 || !f0) continue;
