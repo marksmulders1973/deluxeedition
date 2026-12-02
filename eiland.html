@@ -5981,6 +5981,33 @@ function verdiepingen(geb){
     }
   }
   // wie staat er vlak voor je? Die krijgt zo meteen de klap. (aangeroepen als jij slaat)
+  // staat er iemand in de baan van de kogel? (o = waar je staat, d = waar je heen kijkt) → de dichtstbijzijnde
+  BINNEN.schietMens = (ox, oy, oz, dx, dy, dz) => {
+    if(KANTOOR.actief) return null;
+    const plat = dx * dx + dz * dz; if(plat < 0.0004) return null;
+    let best = null;
+    for(const w of STRAAT.lijst){
+      if(!w.groep.visible || w.isDood) continue;
+      const wx = w.x + (w.ox || 0), wz = w.z + (w.oz || 0);
+      const tt = ((wx - ox) * dx + (wz - oz) * dz) / plat;
+      if(tt < 0.3 || tt > 90 || (best && tt > best.afst)) continue;
+      const langs = Math.hypot(ox + dx * tt - wx, oz + dz * tt - wz), hoog = oy + dy * tt - STOEP_Y;
+      const ligt = w.val !== undefined && w.val > 0.6;
+      if(langs > (ligt ? 1.0 : 0.5) || hoog < -0.2 || hoog > (ligt ? 0.7 : 1.95)) continue;
+      best = {w, afst: tt};
+    }
+    if(best) for(let q = 1; q < best.afst - 0.5; q += 1) if(stadBotst(ox + dx * q, oz + dz * q, oy + dy * q - 0.9)) return null;   // er staat een gebouw tussen
+    return best;
+  };
+  // geraakt door een kogel: hij valt om en staat niet meer op
+  BINNEN.doodMens = (w, dx, dz) => {
+    const L = Math.hypot(dx, dz) || 1;
+    w.isDood = true; w.doodT = 0; w.val = 0; w.wankel = undefined; w.vecht = 0; w.slag = -1; w.klappen = 0; w.dreun = false; w.vlucht = 0;
+    w.duwX = dx / L; w.duwZ = dz / L; w.ovx = w.duwX * 1.3; w.ovz = w.duwZ * 1.3; w.v = 0;
+    klapFlits(w.x + (w.ox || 0) - w.duwX * 0.2, STOEP_Y + 1.3, w.z + (w.oz || 0) - w.duwZ * 0.2, false);
+  };
+  // een schot: iedereen in de buurt schrikt en rent weg
+  BINNEN.schrikMensen = (x, z) => { for(const w of STRAAT.lijst) if(!w.isDood && w.val === undefined && !(w.vecht > 0) && Math.hypot(w.x - x, w.z - z) < 40) w.vlucht = 9; };
   BINNEN.slaMens = () => {
     if(!STRAAT.lijst.length || KANTOOR.actief) return false;
     const px = camera.position.x, pz = camera.position.z, fx = -Math.sin(yaw), fz = -Math.cos(yaw);
@@ -6085,7 +6112,9 @@ function verdiepingen(geb){
       draaiWeg = 0.3 * kracht;
       if(T >= 0.65){ w.wankel = undefined; }
     } else if(w.val !== undefined){
-      w.val += dt; const T = w.val;
+      w.val += dt;
+      if(w.isDood){ w.doodT = (w.doodT || 0) + dt; if(w.val > 2.0) w.val = 2.0; if(w.doodT > 6.5) w.weg = true; }   // geraakt door een kogel: hij blijft liggen
+      const T = w.val;
       kantel = lijn(T, [[0, 0], [0.25, 0.1], [0.7, 1], [0.8, 0.955], [0.95, 1], [3.9, 1], [4.55, 0], [9, 0]]);
       if(T > 0.25 && T < 0.7) kantel = 0.1 + 0.9 * Math.pow((T - 0.25) / 0.45, 2);               // vallen gaat steeds sneller
       buk = lijn(T, [[0, 0], [0.25, 0.62], [0.7, 0.8], [1.2, 0.04], [3.2, 0.04], [3.9, 0.85], [4.55, 1], [5.3, 0], [9, 0]]);
@@ -6135,7 +6164,7 @@ function verdiepingen(geb){
     // het hele lijf: zakt door de knieën (voeten blijven op de stoep) en kantelt om zijn voeten
     const zak = 0.84 * (1 - Math.cos(1.0 * buk)) * (1 - Math.min(1, kantel));
     if(kantel > 0.001) w.groep.quaternion.premultiply(_kq.setFromAxisAngle(_ka.normalize(), kantel * Math.PI / 2));
-    w.groep.position.y = STOEP_Y + 0.13 * Math.min(1, kantel) - zak;
+    w.groep.position.y = STOEP_Y + 0.13 * Math.min(1, kantel) - zak - (w.isDood && w.doodT > 4.5 ? (w.doodT - 4.5) * 0.3 : 0);   // (na een paar tellen zakt hij weg)
     const vlek = w.groep.children[1]; if(vlek){ vlek.visible = kantel < 0.15; vlek.position.y = 0.012 + zak; }
   }
   const ARM_KANT = 1;
@@ -6161,12 +6190,12 @@ function verdiepingen(geb){
     for(const w of L){
       if(!tonen){ w.groep.visible = false; continue; }
       let ax = px - w.x, az = pz - w.z, afst = Math.hypot(ax, az);
-      if(afst > 105){
+      if(afst > 105 || w.weg){
         w.wacht = (w.wacht || 0) - dt;
         if(w.wacht > 0){ w.groep.visible = false; continue; }
         const pl = zoekPlek(false);
         if(!pl){ w.wacht = 0.5; w.groep.visible = false; continue; }
-        Object.assign(w, pl); w.v = w.v0; w.ox = w.oz = w.ovx = w.ovz = 0; w.wankel = w.val = undefined; w.klappen = 0; w.vlucht = 0; w.vecht = 0; w.slag = -1; w.vechtRot = undefined; ax = px - w.x; az = pz - w.z; afst = Math.hypot(ax, az);
+        Object.assign(w, pl); w.v = w.v0; w.ox = w.oz = w.ovx = w.ovz = 0; w.wankel = w.val = undefined; w.klappen = 0; w.vlucht = 0; w.vecht = 0; w.slag = -1; w.vechtRot = undefined; w.weg = false; w.isDood = false; w.doodT = 0; w.dreun = false; ax = px - w.x; az = pz - w.z; afst = Math.hypot(ax, az);
       }
       w.groep.visible = true;
       // sta jij in de weg? of loopt er iemand langzamer vlak voor me?
@@ -8232,6 +8261,7 @@ function slaMetVuist(){
   if(!gestart) return;
   if(plaatsMuur){ plaatsMuurNu(); return; }              // je hebt een muur in je hand: neerzetten
   if(crafterOpen) return;                                 // menu open: niet slaan
+  if(wapen === 'pistool'){ schiet(); return; }            // 🔫 pistool in je hand: richten en schieten
   const nu = performance.now() / 1000;
   if(nu - slagTijd < 0.32) return;                        // niet sneller dan je arm kan
   slagTijd = nu;
@@ -10031,6 +10061,7 @@ function updateSpeler(dt){
   if(zwemt && !zwemWas){ zwemPlons(nx, nz, 22, 1.5); zwemGeluid(true); }   // de plons als je het water in gaat
   zwemWas = zwemt;
   updateZwemFx(dt);
+  updateSchot(dt);
 
   document.getElementById('zwemBalk').style.display = zwemt ? 'block' : 'none';
 }
@@ -10295,12 +10326,75 @@ function kiesWapen(wat){
   try { localStorage.setItem('deluxe-eiland-wapen', wapen); } catch(e){}
   if(wapen === 'pistool' && pickaxeVast) zetPickaxe(false);        // je hebt maar één ding tegelijk in je hand
   pistoolHand.visible = wapen === 'pistool';
+  vizier.style.display = wapen === 'pistool' ? 'block' : 'none';
   document.getElementById('loadVuist').classList.toggle('gekozen', wapen === 'vuist');
   document.getElementById('loadPistool').classList.toggle('gekozen', wapen === 'pistool');
 }
-kiesWapen(wapen);
+// ── SCHIETEN (Brian 2 dec: "als je op het vuistje klikt dan pas richt hij en schiet hij; een mens gaat in één keer dood") ──
+// Klik = je arm gaat omhoog en een fractie later gaat het schot af: een flits uit de loop, een knal,
+// een lichtspoor en de loop slaat omhoog. Staat er iemand in je vizier (het kruisje midden in beeld),
+// dan valt hij om en staat hij niet meer op; na een paar tellen is hij weg. Geen bloed.
+// De andere mensen in de buurt schrikken en rennen weg.
+let schietTijd = -9, schotWacht = -1, terugslag = 0, flitsTijd = 0, spoorTijd = 0, spoor = null;
+function mondFlits(pistool){
+  if(!pistool.userData.flits){
+    const f = new THREE.Sprite(new THREE.SpriteMaterial({map: rookTex, color: 0xffc860, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending}));
+    f.position.set(0, 0.038, 0.2); f.scale.set(0.2, 0.2, 1); f.visible = false; pistool.add(f); pistool.userData.flits = f;
+  }
+  return pistool.userData.flits;
+}
+function schiet(){
+  if(!gestart || dood || zwemt) return;
+  const nu = performance.now() / 1000;
+  if(nu - schietTijd < 0.3 || schotWacht >= 0) return;                 // niet sneller dan drie keer per seconde
+  schotWacht = (SPELER.derde && (SPELER.richt || 0) < 0.8) ? 0.12 : 0;   // eerst de arm omhoog, dan pas het schot
+  schietTijd = nu;
+}
+function updateSchot(dt){
+  terugslag = Math.max(0, terugslag - dt * 6);
+  // door je eigen ogen: het pistool hangt laag, komt omhoog bij een schot en slaat terug
+  { const mikt = performance.now() / 1000 - schietTijd < 0.8 ? 1 : 0;
+    updateSchot.op = (updateSchot.op || 0) + (mikt - (updateSchot.op || 0)) * Math.min(1, dt * 14);
+    pistoolHand.position.y = -0.02 + 0.12 * updateSchot.op; pistoolHand.rotation.x = -0.6 * (1 - updateSchot.op) + 0.4 * terugslag; }   // (loop omlaag als hij hangt, omhoog bij de terugslag)
+  if(schotWacht >= 0){ schotWacht -= dt; if(schotWacht <= 0){ schotWacht = -1; vuurSchot(); } }
+  if(flitsTijd > 0){ flitsTijd -= dt; if(flitsTijd <= 0){ mondFlits(pistoolHand).visible = false; if(SPELER.pistool) mondFlits(SPELER.pistool).visible = false; } }
+  if(spoorTijd > 0){ spoorTijd -= dt; if(spoor){ spoor.material.opacity = Math.max(0, spoorTijd / 0.08) * 0.9; if(spoorTijd <= 0) spoor.visible = false; } }
+}
+function vuurSchot(){
+  terugslag = 1; schietTijd = performance.now() / 1000;
+  const cp = Math.cos(pitch), dx = -Math.sin(yaw) * cp, dy = Math.sin(pitch), dz = -Math.cos(yaw) * cp;
+  const ox = camera.position.x, oy = camera.position.y, oz = camera.position.z;
+  const raak = BINNEN.schietMens ? BINNEN.schietMens(ox, oy, oz, dx, dy, dz) : null;
+  const ver = raak ? raak.afst : 70;
+  // de flits uit de loop en het lichtspoor
+  const pistool = (SPELER.derde && SPELER.pistool) ? SPELER.pistool : pistoolHand, f = mondFlits(pistool);
+  f.visible = true; f.material.rotation = Math.random() * 6.28; flitsTijd = 0.05;
+  const mond = f.getWorldPosition(new THREE.Vector3());
+  if(!spoor){ spoor = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), new THREE.LineBasicMaterial({color: 0xfff2b0, transparent: true, opacity: 0.9})); spoor.frustumCulled = false; scene.add(spoor); }
+  const P = spoor.geometry.attributes.position; P.setXYZ(0, mond.x, mond.y, mond.z); P.setXYZ(1, ox + dx * ver, oy + dy * ver, oz + dz * ver); P.needsUpdate = true;
+  spoor.visible = true; spoorTijd = 0.08;
+  geluidSchot(); schok = Math.max(schok, 0.2);
+  if(raak){ BINNEN.doodMens(raak.w, dx, dz); zeg('🎯 RAAK!'); }
+  if(BINNEN.schrikMensen) BINNEN.schrikMensen(ox, oz);
+}
+function geluidSchot(){
+  metAudio(ac => {
+    const nu = ac.currentTime, n = Math.floor(ac.sampleRate * 0.22), buf = ac.createBuffer(1, n, ac.sampleRate), d = buf.getChannelData(0);
+    for(let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3);
+    const src = ac.createBufferSource(); src.buffer = buf;
+    const hp = ac.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 500;
+    const g = ac.createGain(); g.gain.value = 0.55; src.connect(hp); hp.connect(g); g.connect(ac.destination); src.start(nu);
+    const o = ac.createOscillator(), og = ac.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(150, nu); o.frequency.exponentialRampToValueAtTime(45, nu + 0.12);
+    og.gain.setValueAtTime(0.6, nu); og.gain.exponentialRampToValueAtTime(0.001, nu + 0.16); o.connect(og); og.connect(ac.destination); o.start(nu); o.stop(nu + 0.18);
+  });
+}
+// het vizier: een klein kruisje midden in beeld, alleen als je het pistool vasthebt
+const vizier = document.createElement('div');
+vizier.style.cssText = 'position:fixed;left:50%;top:50%;width:18px;height:18px;margin:-9px 0 0 -9px;pointer-events:none;z-index:12;display:none;background:linear-gradient(#fff,#fff) center/2px 100% no-repeat,linear-gradient(#fff,#fff) center/100% 2px no-repeat;opacity:0.8;filter:drop-shadow(0 0 2px #000)';
+document.body.appendChild(vizier);
 document.getElementById('loadVuist').addEventListener('click', (e) => { e.stopPropagation(); kiesWapen('vuist'); zetPauze(false); zeg('👊 Vuist'); });
-document.getElementById('loadPistool').addEventListener('click', (e) => { e.stopPropagation(); kiesWapen('pistool'); zetPauze(false); zeg('🔫 Pistool in je hand'); });
+document.getElementById('loadPistool').addEventListener('click', (e) => { e.stopPropagation(); kiesWapen('pistool'); zetPauze(false); zeg('🔫 Pistool in je hand — klik om te schieten'); });
+kiesWapen(wapen);   // (nog een keer: nu bestaat het vizier ook)
 // ITEM SHOP (Brian 13 nov): klik = een blauw scherm over het hele spel, kruisje = terug. Er staat nog niets in.
 document.getElementById('itemShop').addEventListener('click', (e) => {
   e.currentTarget.blur();
@@ -12363,7 +12457,7 @@ function updateSpelerModel(dt){
   // extraBewegingen). Sta je stil of sla je, dan draait het lijf naar waar je kijkt.
   const loopt = v > 0.4 && v < 30 && S.snelheid > 0.3, slaatNu = performance.now() / 1000 - slagTijd < 0.75;
   if(loopt) S.loopYaw = Math.atan2(stapX, stapZ);
-  const richt = wapen === 'pistool' && !zwemt;   // met het pistool in je hand kijkt je lijf waar jij kijkt
+  const richt = wapen === 'pistool' && !zwemt && performance.now() / 1000 - schietTijd < 0.9;   // als je schiet draait je lijf naar waar jij kijkt
   const doelYaw = (loopt && !slaatNu && !richt && S.loopYaw !== undefined) ? S.loopYaw : yaw + Math.PI;
   let dy = doelYaw - S.kijkYaw; while(dy > Math.PI) dy -= Math.PI * 2; while(dy < -Math.PI) dy += Math.PI * 2;
   if(loopt || slaatNu || richt || Math.abs(dy) > 1.2) S.kijkYaw += dy * Math.min(1, dt * (slaatNu || richt ? 16 : 9));
@@ -12563,9 +12657,13 @@ function extraBewegingen(dt, lucht){
       ha.add(P); S.pistool = P;
     }
     if(S.pistool) S.pistool.visible = heeft;
-    S.richt = (S.richt || 0) + ((heeft && (S.zwem || 0) < 0.5 ? 1 : 0) - (S.richt || 0)) * Math.min(1, dt * 9);
+    // v2 (Brian 2 dec): hij houdt hem niet meer steeds omhoog. Het pistool hangt naast je; pas als je schiet
+    // gaat je arm omhoog, en even later zakt hij weer.
+    const mikt = heeft && (S.zwem || 0) < 0.5 && t - schietTijd < 0.8;
+    S.richt = (S.richt || 0) + ((mikt ? 1 : 0) - (S.richt || 0)) * Math.min(1, dt * (mikt ? 18 : 7));
+    S.vast = (S.vast || 0) + ((heeft ? 1 : 0) - (S.vast || 0)) * Math.min(1, dt * 10);
     if(S.richt > 0.01 && BINNEN.ik && B.R_UpperArm && B.R_Forearm && B.R_Hand){
-      const bo = B.R_UpperArm, on = B.R_Forearm, ha = B.R_Hand, k = -1, hoek = Math.max(-0.9, Math.min(0.9, pitch));
+      const bo = B.R_UpperArm, on = B.R_Forearm, ha = B.R_Hand, k = -1, hoek = Math.max(-0.9, Math.min(1.1, pitch + 0.28 * terugslag));   // (terugslag: de loop slaat omhoog)
       _zq0.copy(bo.quaternion); _zq1.copy(on.quaternion);
       bo.getWorldPosition(_zs);
       if(!S.armLang){ on.getWorldPosition(_zd); ha.getWorldPosition(_zp); S.armLang = _zd.distanceTo(_zs) + _zp.distanceTo(_zd); }
@@ -12575,10 +12673,13 @@ function extraBewegingen(dt, lucht){
       if(BINNEN.rol && B.R_Finger0) BINNEN.rol(on, ha, B.R_Finger0, OP);          // de duim (= de bovenkant van het pistool) naar boven
       if(S.richt < 0.999){ _zq2.copy(bo.quaternion); bo.quaternion.copy(_zq0).slerp(_zq2, S.richt); _zq2.copy(on.quaternion); on.quaternion.copy(_zq1).slerp(_zq2, S.richt); }
       bo.updateMatrixWorld(true);
-      // de vingers om de kolf
+    }
+    // de vingers om de kolf (ook als het pistool omlaag hangt)
+    if(S.vast > 0.01 && B.R_Hand && B.R_Finger2 && B.R_Finger0){
+      const ha = B.R_Hand, k = -1;
       ha.getWorldPosition(_zs); B.R_Finger2.getWorldPosition(_zd).sub(_zs).normalize(); B.R_Finger0.getWorldPosition(_zp).sub(_zs);
       _zp.addScaledVector(_zd, -_zp.dot(_zd)).normalize();
-      for(let vf = 1; vf <= 4; vf++) for(const lid of ['', '1', '2']) draaiW(B['R_Finger' + vf + lid], _zp, VUIST_KANT * k * (vf === 1 && lid === '' ? 0.5 : 1.15) * S.richt);
+      for(let vf = 1; vf <= 4; vf++) for(const lid of ['', '1', '2']) draaiW(B['R_Finger' + vf + lid], _zp, VUIST_KANT * k * (vf === 1 && lid === '' ? 0.5 : 1.15) * S.vast);
     }
   }
   // ── slaan (Brian 2 dec: "als je op het vuistje klikt dat je slaat", daarna: "dat je echt zwaait") ──
