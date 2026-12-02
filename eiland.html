@@ -5314,29 +5314,55 @@ function verdiepingen(geb){
     richt(b2, b3, doel.clone().sub(knik));
   }
   // ── de houdingen (in stoel-coördinaten: stoel in de oorsprong, kijkt naar +z, links = +x) ──
-  function zetHouding(B, houd){
-    const zij = [['L', 1], ['R', -1]];
-    // bekken op de stoel
-    const bekken = B['Bip01_Pelvis'];
-    for(const [s, sx] of zij){
-      ik(B[`Bip01_${s}_Thigh`], B[`Bip01_${s}_Calf`], B[`Bip01_${s}_Foot`], V3(sx * 0.13, 0.11, houd === 'achterover' ? 0.58 : 0.5), V3(0, 0.5, 1));
-      richt(B[`Bip01_${s}_Foot`], B[`Bip01_${s}_Toe0`], V3(sx * 0.1, -0.2, 1));
+  // v4 (Brian 2 dec: "nog wat realistischer"): de handen liggen nu echt op het toetsenbord,
+  // de rug is een beetje krom, het hoofd en de ogen kijken naar het scherm, en iedereen
+  // zit net anders (v = vier getallen die per persoon verschillen).
+  const _eB = new THREE.Euler(0, 0, 0, 'YXZ');
+  // een kijkrichting als draaiing: yaw = naar links (+) of rechts (−), pitch = omlaag (+), rol = hoofd scheef
+  const blikQ = (yaw, pitch, rol, uit) => uit.setFromEuler(_eB.set(pitch, yaw, rol || 0, 'YXZ'));
+  // de oogleden: 0 = open, 1 = dicht (het bovenste ooglid zakt naar het onderste)
+  function zetLid(B, rustPos, k){
+    for(const s of ['L', 'R']){
+      const bo = B[`Bip01_${s}EyeBlinkTop`], on = B[`Bip01_${s}EyeBlinkBottom`]; if(!bo || !on) continue;
+      const pb = rustPos[bo.name], po = rustPos[on.name];
+      bo.position.copy(pb).lerp(po, 0.92 * k); on.position.copy(po).lerp(pb, 0.08 * k);
     }
-    if(houd === 'achterover'){ richt(B['Bip01_Spine1'], B['Bip01_Spine2'], V3(0, 1, -0.28)); richt(B['Bip01_Spine2'], B['Bip01_Neck'], V3(0, 1, -0.12)); }
-    else { richt(B['Bip01_Spine1'], B['Bip01_Spine2'], V3(0, 1, 0.08)); }
-    // armen
+  }
+  const lidBijBlik = (pitch) => Math.max(0, Math.min(0.5, pitch * 0.8));   // omlaag kijken = oogleden zakken mee
+  function zetHouding(B, houd, W0, rustPos, v){
+    const zij = [['L', 1], ['R', -1]];
+    const werk = houd === 'typen' || houd === 'muis';
+    // benen: voeten op de grond, de één net iets verder naar voren dan de ander
+    for(const [s, sx] of zij){
+      const ver = (houd === 'achterover' ? 0.58 : 0.47 + v[0] * 0.07) + (sx > 0 ? 1 : -1) * (v[1] - 0.5) * 0.09;
+      ik(B[`Bip01_${s}_Thigh`], B[`Bip01_${s}_Calf`], B[`Bip01_${s}_Foot`], V3(sx * (0.12 + v[2] * 0.03), 0.11, ver), V3(0, 0.5, 1));
+      richt(B[`Bip01_${s}_Foot`], B[`Bip01_${s}_Toe0`], V3(sx * (0.08 + v[3] * 0.12), -0.2, 1));
+    }
+    // rug: niemand zit kaarsrecht
+    const scheef = (v[2] - 0.5) * 0.05;
+    if(houd === 'achterover'){ richt(B['Bip01_Spine1'], B['Bip01_Spine2'], V3(scheef, 1, -0.28)); richt(B['Bip01_Spine2'], B['Bip01_Neck'], V3(scheef, 1, -0.12)); }
+    else {
+      const voorover = (werk ? 0.03 : 0.07) + v[0] * 0.09;
+      richt(B['Bip01_Spine1'], B['Bip01_Spine2'], V3(scheef, 1, voorover));
+      richt(B['Bip01_Spine2'], B['Bip01_Neck'], V3(scheef * 0.5, 1, voorover + 0.07 + v[1] * 0.05));
+    }
+    // de nek EERST: in dit skelet hangen de schouders aan de nek. Draai je de nek ná de armen,
+    // dan zweven de handen boven het bureau (dat was de fout in v3).
+    const nek = B['Bip01_Neck'], hoofd = B['Bip01_Head'];
+    if(nek && hoofd) richt(nek, hoofd, V3(0, 1, houd === 'achterover' ? 0.03 : werk ? 0.22 : 0.14));
+    // armen: de polsen op de bureaurand, de vingers op de toetsen
     const pols = {
-      typen: {L: V3(0.15, 0.775, 0.43), R: V3(-0.15, 0.775, 0.43)},          // handen op het toetsenbord
-      muis: {L: V3(0.13, 0.775, 0.43), R: V3(-0.34, 0.77, 0.42)},            // rechterhand op de muis
+      typen: {L: V3(0.125, 0.8, 0.325), R: V3(-0.125, 0.8, 0.325)},         // handen op het toetsenbord
+      muis: {L: V3(0.12, 0.8, 0.325), R: V3(-0.33, 0.795, 0.345)},          // rechterhand op de muis
       achterover: {L: V3(0.14, 0.625, 0.33), R: V3(-0.14, 0.625, 0.33)},     // handen ontspannen op schoot
-      vergader: {L: V3(0.19, 0.765, 0.37), R: V3(-0.19, 0.765, 0.37)}        // handen op de tafelrand
+      vergader: {L: V3(0.15, 0.79, 0.5), R: V3(-0.15, 0.79, 0.5)}            // handen op de tafel
     }[houd];
-    const hoofd = _wp(B['Bip01_Head']);
     for(const [s, sx] of zij){
       const bo = B[`Bip01_${s}_UpperArm`], on = B[`Bip01_${s}_Forearm`], ha = B[`Bip01_${s}_Hand`];
-      let doel = pols[s], pool = V3(sx * 0.7, -1, -0.25), handDir, duim;
-      handDir = houd === 'achterover' ? V3(-sx * 0.25, -0.35, 1) : V3(-sx * 0.06, houd === 'vergader' ? -0.15 : -0.3, 1);
-      duim = V3(-sx, -0.35, 0);
+      const doel = pols[s], pool = V3(sx * (0.55 + v[3] * 0.3), -1, -0.25);
+      const opMuis = houd === 'muis' && s === 'R';
+      const handDir = houd === 'achterover' ? V3(-sx * 0.25, -0.35, 1) : houd === 'vergader' ? V3(-sx * 0.55, -0.1, 1) : V3(-sx * (opMuis ? 0.02 : 0.1), opMuis ? -0.1 : -0.13, 1);
+      const duim = V3(-sx, -0.35, 0);
       ik(bo, on, ha, doel, pool);
       rol(on, ha, B[`Bip01_${s}_Finger0`], duim);
       richt(ha, B[`Bip01_${s}_Finger2`], handDir);
@@ -5344,17 +5370,35 @@ function verdiepingen(geb){
       // vingers: bij typen licht gekromd, anders ontspannen
       const voor = _wp(B[`Bip01_${s}_Finger2`]).sub(_wp(ha)).normalize();
       const omlaag = new THREE.Vector3().crossVectors(voor, new THREE.Vector3().crossVectors(V3(0, 1, 0), voor)).normalize().negate();
-      const krom = (houd === 'typen' || houd === 'muis') ? [0.45, 1.1] : [0.25, 0.55];
+      const krom = werk ? (opMuis ? [0.3, 0.8] : [0.4, 1.0]) : [0.25, 0.55];
       for(const f of [1, 2, 3, 4]){
         const k = [`Bip01_${s}_Finger${f}`, `Bip01_${s}_Finger${f}1`, `Bip01_${s}_Finger${f}2`];
         if(!B[k[1]] || !B[k[2]]) continue;
-        richt(B[k[0]], B[k[1]], voor.clone().add(omlaag.clone().multiplyScalar(krom[0])));
-        richt(B[k[1]], B[k[2]], voor.clone().add(omlaag.clone().multiplyScalar(krom[1])));
+        const extra = (f - 2.5) * 0.04;   // de pink krult iets meer dan de wijsvinger
+        richt(B[k[0]], B[k[1]], voor.clone().add(omlaag.clone().multiplyScalar(krom[0] + extra)));
+        richt(B[k[1]], B[k[2]], voor.clone().add(omlaag.clone().multiplyScalar(krom[1] + extra)));
       }
     }
-    // hoofd: kijkt naar het scherm (iets omlaag), of iets schuin bij bellen
-    if(B['Bip01_Neck'] && B['Bip01_Head']) richt(B['Bip01_Neck'], B['Bip01_Head'], V3(0, 1, houd === 'achterover' ? 0.03 : 0.16));
+    // hoofd en ogen: naar het scherm (een beetje omlaag en opzij), of naar de anderen aan tafel
+    const kant = v[3] < 0.5 ? -1 : 1;
+    const y = werk ? kant * (0.1 + v[1] * 0.12) : houd === 'vergader' ? (v[3] - 0.5) * 0.5 : (v[3] - 0.5) * 0.3;
+    const p = werk ? 0.2 + v[0] * 0.06 : houd === 'vergader' ? 0.05 : 0.1;
+    const blik = {y, p, hy: y * 0.7, hp: p * 0.6, rol: (v[2] - 0.5) * 0.08};
+    if(nek && hoofd){
+      const nekW = nek.getWorldQuaternion(new THREE.Quaternion());
+      const hoofdW = blikQ(blik.hy, blik.hp, blik.rol, new THREE.Quaternion()).multiply(W0['Bip01_Head']);
+      hoofd.quaternion.copy(nekW.invert()).multiply(hoofdW); hoofd.updateMatrixWorld(true);
+      const oogW = blikQ(blik.y, blik.p, 0, new THREE.Quaternion());
+      for(const s of ['L', 'R']){ const e = B[`Bip01_${s}Eye`]; if(e) e.quaternion.copy(hoofdW).invert().multiply(oogW.clone().multiply(W0[e.name])); }
+      zetLid(B, rustPos, lidBijBlik(blik.p));
+      const oog = B['Bip01_LEye'] ? _wp(B['Bip01_LEye']) : _wp(hoofd);
+      blik.oogH = oog.y; blik.oogZ = oog.z;
+    }
+    return blik;
   }
+  // een kopie van een materiaal dat met het skelet mee kan bewegen
+  const _levendMats = new Map();
+  function levendMat(m){ if(!_levendMats.has(m)){ const c = m.clone(); c.skinning = true; _levendMats.set(m, c); } return _levendMats.get(m); }
   // één model inladen, aankleden en alle houdingen vastleggen
   function laadEen(kort, info){
     return new Promise((klaar, fout) => new THREE.GLTFLoader().load(MENS_MAP + kort + '/model.glb', g => {
@@ -5373,24 +5417,33 @@ function verdiepingen(geb){
         const kiesMat = (m) => /glasses/i.test(m.name) && M.bril ? M.bril : (/opacity|hair|lash/i.test(m.name) ? M.op : (/head|face/i.test(m.name) ? M.head : M.body));
         o.material = Array.isArray(o.material) ? o.material.map(kiesMat) : kiesMat(o.material);
         o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false;
+        // twee stel materialen: 'stil' voor het standbeeld en 'levend' (met skelet) voor wie vlak bij je zit
+        o.userData.stil = o.material;
+        o.userData.levend = Array.isArray(o.material) ? o.material.map(levendMat) : levendMat(o.material);
       });
       // de houdingen vastleggen: per houding de draaiing van elk bot + waar het model moet staan
       const B = {}; g.scene.traverse(o => { if(o.isBone) B[o.name] = o; });
-      const rust = {}; for(const n in B) rust[n] = B[n].quaternion.clone();
+      const rust = {}, rustPos = {}, W0 = {}; for(const n in B){ rust[n] = B[n].quaternion.clone(); rustPos[n] = B[n].position.clone(); }
       g.scene.updateMatrixWorld(true);
+      for(const n in B) W0[n] = B[n].getWorldQuaternion(new THREE.Quaternion());   // hoe elk bot staat als het mens rechtop naar +z kijkt
       const bekkenY = _wp(B['Bip01_Pelvis']).y;
+      // vier getallen die per persoon anders zijn: zo zit iedereen net anders
+      let h = 2166136261; for(const c of kort) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+      const v = [0, 1, 2, 3].map(i => ((h >>> (i * 7 + 3)) & 127) / 127);
       const poses = {};
       for(const houd of ['typen', 'muis', 'achterover', 'vergader']){
-        for(const n in B) B[n].quaternion.copy(rust[n]);
+        for(const n in B){ B[n].quaternion.copy(rust[n]); B[n].position.copy(rustPos[n]); }
         g.scene.position.set(0, 0.56 - bekkenY, houd === 'achterover' ? 0.03 : 0.08);
         g.scene.updateMatrixWorld(true);
-        try { zetHouding(B, houd); } catch(e){ console.warn('houding', kort, houd, e); }
-        const q = {}; for(const n in B) q[n] = B[n].quaternion.clone();
-        poses[houd] = {q, pos: g.scene.position.clone()};
+        let blik = {y: 0, p: 0, hy: 0, hp: 0, rol: 0, oogH: 1.2, oogZ: 0.1};
+        try { blik = zetHouding(B, houd, W0, rustPos, v) || blik; } catch(e){ console.warn('houding', kort, houd, e); }
+        g.scene.updateMatrixWorld(true);
+        const q = {}, W = {}; for(const n in B){ q[n] = B[n].quaternion.clone(); W[n] = B[n].getWorldQuaternion(new THREE.Quaternion()); }
+        poses[houd] = {q, W, blik, pos: g.scene.position.clone()};
       }
-      for(const n in B) B[n].quaternion.copy(rust[n]);
+      for(const n in B){ B[n].quaternion.copy(rust[n]); B[n].position.copy(rustPos[n]); }
       g.scene.position.set(0, 0, 0);
-      klaar({kort, vrouw: info.vrouw, scene: g.scene, poses, B, rust, gebakken: {}});
+      klaar({kort, vrouw: info.vrouw, scene: g.scene, poses, B, rust, rustPos, W0, gebakken: {}, levend: null, houder: null});
     }, undefined, fout));
   }
   BINNEN.laadMensen = () => {
@@ -5409,7 +5462,8 @@ function verdiepingen(geb){
     const sleutel = houd;
     if(model.gebakken[sleutel]) return model.gebakken[sleutel];
     const pose = model.poses[houd];
-    for(const n in model.B) model.B[n].quaternion.copy(pose.q[n] || model.rust[n]);
+    for(const n in model.B){ model.B[n].quaternion.copy(pose.q[n] || model.rust[n]); model.B[n].position.copy(model.rustPos[n]); }
+    zetLid(model.B, model.rustPos, lidBijBlik(pose.blik.p));
     model.scene.position.copy(pose.pos);
     model.scene.updateMatrixWorld(true);
     const uit = [];
@@ -5440,48 +5494,225 @@ function verdiepingen(geb){
       if(g.attributes.uv) geo.setAttribute('uv', g.attributes.uv);
       if(g.index) geo.setIndex(g.index);
       for(const gr of g.groups) geo.addGroup(gr.start, gr.count, gr.materialIndex);
-      uit.push({geo, mat: m.material});
+      uit.push({geo, mat: m.userData.stil || m.material});
     });
-    for(const n in model.B) model.B[n].quaternion.copy(model.rust[n]);
+    for(const n in model.B){ model.B[n].quaternion.copy(model.rust[n]); model.B[n].position.copy(model.rustPos[n]); }
     model.scene.position.set(0, 0, 0);
     return (model.gebakken[sleutel] = uit);
   }
-  // een zittend mens op de stoel in de oorsprong (kijkt naar +z)
+  // een zittend mens op de stoel in de oorsprong (kijkt naar +z). We onthouden alleen wie het is en
+  // hoe hij zit; smeltMensen() maakt er daarna per materiaal één grote vorm van (dat is snel, ook
+  // met honderden mensen op een verdieping).
+  let _mensenLijst = null;
   function zittendMens(ouder, houding){
-    const p = new THREE.Group(); ouder.add(p);
-    if(!mensModellen || !mensModellen.length) return p;
+    const p = new THREE.Group();   // alleen om de plek en de draaiing te onthouden
+    if(!mensModellen || !mensModellen.length || !_mensenLijst) return p;
     const model = mensModellen[(_mensTeller++ * 7 + Math.floor(r() * 3)) % mensModellen.length];
     const houd = houding || kies(['typen', 'typen', 'typen', 'muis', 'muis', 'achterover']);
+    const delen = [];
     for(const d of bevries(model, houd)){
-      // per materiaal-groep een eigen vorm (dan kan alles daarna per materiaal samengevoegd worden)
       const mats = Array.isArray(d.mat) ? d.mat : [d.mat];
-      if(d.geo.groups.length && Array.isArray(d.mat)){
-        for(const gr of d.geo.groups){
-          const sub = new THREE.BufferGeometry();
-          for(const k in d.geo.attributes) sub.setAttribute(k, d.geo.attributes[k]);
-          sub.setIndex(new THREE.BufferAttribute(d.geo.index.array.slice(gr.start, gr.start + gr.count), 1));
-          const m = new THREE.Mesh(sub, mats[gr.materialIndex]); m.castShadow = true; m.receiveShadow = true; p.add(m);
-        }
-      } else { const m = new THREE.Mesh(d.geo, mats[0]); m.castShadow = true; m.receiveShadow = true; p.add(m); }
+      const tel = d.geo.index ? d.geo.index.count : d.geo.attributes.position.count;
+      if(d.geo.groups.length && Array.isArray(d.mat)) for(const gr of d.geo.groups) delen.push({geo: d.geo, start: gr.start, count: gr.count, mat: mats[gr.materialIndex]});
+      else delen.push({geo: d.geo, start: 0, count: tel, mat: mats[0]});
     }
+    _mensenLijst.push({p, model, houd, delen, stukken: [], fase: r() * 100});
     return p;
   }
-  // elk beeldje (alleen op de verdieping waar je bent): rondkijken, knikken, tikken
-  const _qa = new THREE.Quaternion(), _as = new THREE.Vector3();
-  BINNEN.mensenBewegen = (lijst, t) => {
-    for(const a of lijst){
-      const f = a.fase;
-      if(a.nek){
-        const kijk = (Math.sin(t * 0.19 + f) > 0.8 ? 0.35 * Math.sin(f * 3) : 0) + 0.04 * Math.sin(t * 0.6 + f);
-        a.nek.clone && a.B['Bip01_Neck'].quaternion.copy(a.nek).multiply(_qa.setFromAxisAngle(_as.set(1, 0, 0), kijk));
+  // alle standbeelden van een verdieping samensmelten: per materiaal één vorm. Van elk mens onthouden
+  // we welk stukje van die vorm van hem is, zodat we precies dat stukje kunnen verbergen als hij tot leven komt.
+  function smeltMensen(kg, mensen){
+    const perMat = new Map();
+    for(const a of mensen) for(const d of a.delen){ if(!perMat.has(d.mat)) perMat.set(d.mat, []); perMat.get(d.mat).push([a, d]); }
+    for(const [mat, lijst] of perMat){
+      let nv = 0, ni = 0;
+      for(const [, d] of lijst){ nv += d.geo.attributes.position.count; ni += d.count; }
+      const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), uv = new Float32Array(nv * 2), ind = new Uint32Array(ni);
+      const g = new THREE.BufferGeometry(), mesh = new THREE.Mesh(g, [mat]);
+      let vp = 0, ip = 0;
+      for(const [a, d] of lijst){
+        const P = d.geo.attributes.position.array, N = d.geo.attributes.normal.array, U = d.geo.attributes.uv, n = P.length / 3;
+        const c = Math.cos(a.rot), s = Math.sin(a.rot);
+        for(let i = 0; i < n; i++){
+          const o = (vp + i) * 3, x = P[i * 3], z = P[i * 3 + 2], nx = N[i * 3], nz = N[i * 3 + 2];
+          pos[o] = x * c + z * s + a.x; pos[o + 1] = P[i * 3 + 1]; pos[o + 2] = -x * s + z * c + a.z;
+          nor[o] = nx * c + nz * s; nor[o + 1] = N[i * 3 + 1]; nor[o + 2] = -nx * s + nz * c;
+          if(U){ uv[(vp + i) * 2] = U.getX(i); uv[(vp + i) * 2 + 1] = U.getY(i); }
+        }
+        const I = d.geo.index ? d.geo.index.array : null;
+        for(let i = 0; i < d.count; i++) ind[ip + i] = (I ? I[d.start + i] : d.start + i) + vp;
+        a.stukken.push({mesh, start: ip, count: d.count});
+        vp += n; ip += d.count;
       }
-      if((a.houd === 'typen' || a.houd === 'muis') && a.handL){
-        const tik = (k) => 0.06 * Math.max(0, Math.sin(t * 10 + f * 3 + k)) * Math.max(0, Math.sin(t * 1.1 + f));
-        a.B['Bip01_L_Hand'].quaternion.copy(a.handL).multiply(_qa.setFromAxisAngle(_as.set(0, 0, 1), tik(0)));
-        a.B['Bip01_R_Hand'].quaternion.copy(a.handR).multiply(_qa.setFromAxisAngle(_as.set(0, 0, 1), tik(2)));
+      g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+      g.setIndex(new THREE.BufferAttribute(ind, 1)); g.addGroup(0, ni, 0);
+      mesh.castShadow = true; mesh.receiveShadow = true; mesh.userData.totaal = ni; mesh.userData.gaten = [];
+      kg.add(mesh);
+    }
+    for(const a of mensen) a.delen = null;
+  }
+  // het standbeeld van één mens tonen of verbergen (een 'gat' in de grote vorm)
+  function toonBeeld(a, aan){
+    for(const st of a.stukken){
+      const u = st.mesh.userData, g = st.mesh.geometry;
+      u.gaten = u.gaten.filter(h => h !== st); if(!aan) u.gaten.push(st);
+      u.gaten.sort((p, q) => p.start - q.start);
+      g.clearGroups(); let tot = 0;
+      for(const h of u.gaten){ if(h.start > tot) g.addGroup(tot, h.start - tot, 0); tot = h.start + h.count; }
+      if(tot < u.totaal) g.addGroup(tot, u.totaal - tot, 0);
+    }
+  }
+
+  // ═════ MENSEN v4 — ZE LEVEN (Brian 2 dec: "maak de mensen nog wat realistischer") ═════
+  // Van ver zijn het standbeelden (dat is snel). Kom je dichtbij, dan wisselen de zes mensen
+  // die het dichtst bij je zitten ongemerkt om naar het echte model met skelet. Dan:
+  //  • ademen ze (de borst gaat op en neer)
+  //  • knipperen ze met hun ogen, en hun ogen springen over het scherm alsof ze lezen
+  //  • typen ze écht: steeds drukt één vinger een toets in, met pauzes om na te denken
+  //  • schuift de muis-hand heen en weer en klikt de wijsvinger
+  //  • praten ze aan de vergadertafel (de kaak beweegt)
+  //  • en als je naast ze komt staan kijken ze je aan: eerst de ogen, dan het hoofd,
+  //    wenkbrauwen even omhoog, een klein lachje — en dan weer verder met werken.
+  const AS = {x: V3(1, 0, 0), y: V3(0, 1, 0), z: V3(0, 0, 1)};
+  const _qa = new THREE.Quaternion(), _qb = new THREE.Quaternion(), _qn = new THREE.Quaternion(), _qh = new THREE.Quaternion(), _qo = new THREE.Quaternion();
+  const klem = (x, a, b) => Math.max(a, Math.min(b, x));
+  // de as (x = opzij, y = omhoog, z = vooruit, gezien vanuit het mens) omgerekend naar het bot zelf
+  function lokAs(pose, n, k){ const c = pose.as || (pose.as = {}); return c[n + k] || (c[n + k] = AS[k].clone().applyQuaternion(_qa.copy(pose.W[n]).invert())); }
+  // een bot een stukje draaien vanaf zijn houding (om één of twee assen)
+  function draai(B, pose, n, k, hoek, k2, hoek2){
+    const b = B[n]; if(!b || !pose.q[n]) return;
+    b.quaternion.copy(pose.q[n]).multiply(_qb.setFromAxisAngle(lokAs(pose, n, k), hoek));
+    if(k2) b.quaternion.multiply(_qb.setFromAxisAngle(lokAs(pose, n, k2), hoek2));
+  }
+  const GEZICHT_OP = ['RInnerEyebrow', 'LInnerEyebrow', 'MMiddleEyebrow', 'ROuterEyebrow', 'LOuterEyebrow'];
+  function maakLevend(a, kg){
+    const m = a.model, pose = m.poses[a.houd], bl = pose.blik;
+    m.levend = a; a.levend = true; a.w = 0;
+    for(const n in m.B){ m.B[n].quaternion.copy(pose.q[n]); m.B[n].position.copy(m.rustPos[n]); }
+    m.scene.position.copy(pose.pos);
+    if(!m.houder) m.houder = new THREE.Group();
+    m.houder.position.set(a.x, 0, a.z); m.houder.rotation.y = a.rot;
+    m.houder.add(m.scene); kg.add(m.houder);
+    m.scene.traverse(o => { if(o.isSkinnedMesh) o.material = o.userData.levend; });
+    toonBeeld(a, false);
+    if(!m.kopOp) m.kopOp = V3(0, 1, 0).applyQuaternion(m.W0['Bip01_Head'].clone().invert());   // 'omhoog' gezien vanuit het hoofd
+    if(!m.kopZij) m.kopZij = V3(1, 0, 0).applyQuaternion(m.W0['Bip01_Head'].clone().invert());
+    Object.assign(a, {hy: bl.hy, hp: bl.hp, oy: bl.y, op: bl.p, staat: 'werk', klok: 0.3 + Math.random() * 0.9, scherm: bl.y, schermP: bl.p, schermKlok: 2 + Math.random() * 6,
+      nieuwsgierig: (a.fase * 7.3) % 1 < 0.6, sacY: 0, sacP: 0, sacKlok: 0.5, knip: 0, knipKlok: 0.5 + Math.random() * 3, wenk: 0, lach: 0, typ: 0});
+  }
+  function maakStil(a){
+    const m = a.model;
+    m.levend = null; a.levend = false; toonBeeld(a, true);
+    if(m.houder){ if(m.houder.parent) m.houder.parent.remove(m.houder); m.houder.remove(m.scene); }
+    m.scene.position.set(0, 0, 0);
+    for(const n in m.B){ m.B[n].quaternion.copy(m.rust[n]); m.B[n].position.copy(m.rustPos[n]); }
+    m.scene.traverse(o => { if(o.isSkinnedMesh) o.material = o.userData.stil; });
+  }
+  function beweegMens(a, lx, ly, lz, t, dt){
+    const m = a.model, B = m.B, pose = m.poses[a.houd], bl = pose.blik, f = a.fase;
+    a.w = Math.min(1, a.w + dt * 1.4); const w = a.w * a.w * (3 - 2 * a.w);
+    const werk = a.houd === 'typen' || a.houd === 'muis';
+    // waar sta jij, gezien vanuit dit mens? (z = recht vooruit, x = links)
+    const dx = lx - a.x, dz = lz - a.z, c = Math.cos(a.rot), s = Math.sin(a.rot);
+    const px = dx * c - dz * s, pz = dx * s + dz * c - (bl.oogZ || 0), afst = Math.hypot(px, pz), hoekJij = Math.atan2(px, pz);
+    const zietJou = afst < (a.nieuwsgierig ? 3.6 : 1.3) && afst > 0.3 && Math.abs(hoekJij) < 2.0;   // niet iedereen kijkt op: sommigen werken stug door
+    // aandacht: werken → jou aankijken → weer werken
+    a.klok -= dt;
+    if(a.staat === 'werk'){ if(zietJou && a.klok <= 0){ a.staat = 'kijk'; a.klok = 2.4 + Math.random() * 3; a.wenk = 1; a.knip = 0.001; } }
+    else if(!zietJou || a.klok <= 0){ a.staat = 'werk'; a.klok = zietJou ? 5 + Math.random() * 7 : 0.5 + Math.random(); a.knip = 0.001; }
+    const kijkt = a.staat === 'kijk';
+    // waar willen de ogen heen? (yaw = opzij, pitch = omlaag)
+    let ty, tp, hyDoel, hpDoel;
+    if(kijkt){
+      ty = klem(hoekJij, -1.45, 1.45); tp = klem(Math.atan2((bl.oogH || 1.2) - ly, afst), -0.6, 0.4);
+      hyDoel = ty * 0.74; hpDoel = tp * 0.7;
+    } else {
+      a.schermKlok -= dt;
+      if(a.schermKlok <= 0){   // af en toe naar het andere scherm, of even naar het toetsenbord
+        a.schermKlok = 2.5 + Math.random() * 8;
+        if(werk){ a.scherm = (Math.random() < 0.5 ? -1 : 1) * (0.08 + Math.random() * 0.16); a.schermP = Math.random() < 0.18 ? 0.5 : bl.p + (Math.random() - 0.5) * 0.08; }
+        else { a.scherm = bl.y + (Math.random() - 0.5) * 0.7; a.schermP = bl.p + (Math.random() - 0.5) * 0.12; }
+      }
+      a.sacKlok -= dt;
+      if(a.sacKlok <= 0){ a.sacKlok = 0.25 + Math.random() * 1.2; a.sacY = (Math.random() - 0.5) * 0.13; a.sacP = (Math.random() - 0.5) * 0.05; }   // de ogen springen (lezen)
+      ty = a.scherm + a.sacY; tp = a.schermP + a.sacP;
+      hyDoel = a.scherm * 0.7 + 0.03 * Math.sin(t * 0.23 + f); hpDoel = a.schermP * 0.6 + 0.015 * Math.sin(t * 0.31 + f * 2);
+    }
+    ty = bl.y + (ty - bl.y) * w; tp = bl.p + (tp - bl.p) * w; hyDoel = bl.hy + (hyDoel - bl.hy) * w; hpDoel = bl.hp + (hpDoel - bl.hp) * w;
+    const hs = 1 - Math.exp(-dt * (kijkt ? 5.5 : 2.6)), os = 1 - Math.exp(-dt * 22);   // het hoofd draait rustig, de ogen flitsen
+    a.hy += (hyDoel - a.hy) * hs; a.hp += (hpDoel - a.hp) * hs;
+    a.oy += (ty - a.oy) * os; a.op += (tp - a.op) * os;
+    // adem en een heel klein beetje wiegen
+    const adem = Math.sin(t * 1.5 + f), wieg = Math.sin(t * 0.19 + f * 2);
+    draai(B, pose, 'Bip01_Spine1', 'x', -0.011 * adem * w, 'z', 0.007 * wieg * w);
+    draai(B, pose, 'Bip01_Spine2', 'x', -0.015 * adem * w);
+    for(const [sn, sx] of [['L', 1], ['R', -1]]) draai(B, pose, `Bip01_${sn}_Clavicle`, 'z', sx * 0.004 * adem * w);
+    // nek en hoofd
+    _qn.copy(pose.W['Bip01_Neck']);   // de nek zelf draait niet mee: daar hangen de armen aan
+    const rol = bl.rol + (0.02 * Math.sin(t * 0.17 + f * 3) + (kijkt ? 0.05 * Math.sign(hoekJij || 1) : 0)) * w;
+    blikQ(a.hy, a.hp, rol, _qh).multiply(m.W0['Bip01_Head']);
+    B['Bip01_Head'].quaternion.copy(_qn).invert().multiply(_qh);
+    // ogen (kunnen niet verder dan een oog kan draaien)
+    const oy = klem(a.oy - a.hy, -0.6, 0.6), op = klem(a.op - a.hp, -0.4, 0.45);
+    blikQ(a.hy + oy, a.hp + op, 0, _qo);
+    for(const sn of ['L', 'R']){ const e = B[`Bip01_${sn}Eye`]; if(e) e.quaternion.copy(_qh).invert().multiply(_qa.copy(_qo).multiply(m.W0[e.name])); }
+    // knipperen
+    a.knipKlok -= dt;
+    if(a.knipKlok <= 0){ a.knipKlok = Math.random() < 0.15 ? 0.3 : 1.6 + Math.random() * 4.5; a.knip = 0.001; }
+    let k = 0;
+    if(a.knip > 0){ a.knip += dt; const u = a.knip / 0.2; k = u < 0.35 ? u / 0.35 : Math.max(0, 1 - (u - 0.35) / 0.65); if(u >= 1) a.knip = 0; }
+    zetLid(B, m.rustPos, Math.max(k, lidBijBlik(a.hp + op)));
+    // gezicht: wenkbrauwen even omhoog als hij je ziet, en een klein lachje zolang hij kijkt
+    a.wenk = Math.max(kijkt ? 0.3 : 0, a.wenk - dt * 1.1);
+    a.lach += ((kijkt ? 1 : 0) - a.lach) * (1 - Math.exp(-dt * 2.5));
+    for(const n of GEZICHT_OP){ const b = B['Bip01_' + n]; if(b) b.position.copy(m.rustPos[b.name]).addScaledVector(m.kopOp, 0.0032 * a.wenk * w); }
+    for(const [sn, sx] of [['L', 1], ['R', -1]]){
+      const mh = B[`Bip01_${sn}MouthCorner`], wg = B[`Bip01_${sn}Cheek`];
+      if(mh) mh.position.copy(m.rustPos[mh.name]).addScaledVector(m.kopOp, 0.0028 * a.lach * w).addScaledVector(m.kopZij, sx * 0.0022 * a.lach * w);
+      if(wg) wg.position.copy(m.rustPos[wg.name]).addScaledVector(m.kopOp, 0.0015 * a.lach * w);
+    }
+    // praten aan de vergadertafel
+    if(a.houd === 'vergader'){
+      const beurt = Math.max(0, Math.sin(t * 0.33 + f * 5) - 0.35) * (kijkt ? 0 : 1);
+      draai(B, pose, 'Bip01_MJaw', 'x', 0.11 * beurt * Math.abs(Math.sin(t * 8.5 + f)) * (0.55 + 0.45 * Math.sin(t * 2.7 + f)) * w);
+    }
+    // handen
+    if(a.houd === 'typen'){
+      const bezig = !kijkt && Math.sin(t * 0.5 + f * 1.7) > -0.5;   // typen, met pauzes om na te denken
+      a.typ += ((bezig ? 1 : 0) - a.typ) * (1 - Math.exp(-dt * 6));
+      const slot = t * 7.5 + f * 10, si = Math.floor(slot), wie = ((si * 2654435761) >>> 0) % 11;   // welke vinger drukt nu? (8 vingers, 2 duimen, 1× niets)
+      const druk = Math.pow(Math.sin(Math.PI * (slot - si)), 2) * a.typ * w;
+      [['L', 1], ['R', -1]].forEach(([sn, sx], hi) => {
+        let hand = 0;
+        for(let vf = 1; vf <= 4; vf++){ const d = wie === hi * 4 + vf - 1 ? druk : 0; hand = Math.max(hand, d); draai(B, pose, `Bip01_${sn}_Finger${vf}`, 'x', 0.26 * d); }
+        const duim = wie === 8 + hi ? druk : 0; hand = Math.max(hand, duim * 0.6);
+        draai(B, pose, `Bip01_${sn}_Finger0`, 'x', 0.16 * duim);
+        draai(B, pose, `Bip01_${sn}_Hand`, 'x', 0.035 * hand - 0.012 * a.typ, 'y', 0.05 * Math.sin(t * 2.1 + f + hi * 2) * a.typ * w);
+      });
+    } else if(a.houd === 'muis'){
+      const schuif = Math.sin(t * 1.3 + f) * Math.sin(t * 0.37 + f * 3) * (kijkt ? 0.2 : 1);
+      draai(B, pose, 'Bip01_R_Forearm', 'y', 0.04 * schuif * w, 'x', 0.012 * Math.sin(t * 0.9 + f * 2) * w);
+      draai(B, pose, 'Bip01_R_Finger1', 'x', 0.2 * Math.pow(Math.max(0, Math.sin(t * 1.1 + f * 4)), 24) * w);
+    }
+  }
+  // elk beeldje, op de verdieping waar je bent (lx, ly, lz = waar jij staat, gemeten vanaf het midden van de vloer)
+  BINNEN.mensenLeven = (data, lx, ly, lz, t, dt) => {
+    const L = data.mensen; if(!L || !L.length) return;
+    data._kies = (data._kies || 0) - dt;
+    if(data._kies <= 0){
+      data._kies = 0.25;
+      let n = 0, verst = null;
+      for(const a of L){ a.afst = Math.hypot(a.x - lx, a.z - lz); if(a.levend && a.afst > 11) maakStil(a); if(a.levend){ n++; if(!verst || a.afst > verst.afst) verst = a; } }
+      const kand = L.filter(a => !a.levend && a.afst < 9 && !a.model.levend).sort((p, q) => p.afst - q.afst);
+      for(const a of kand){
+        if(a.model.levend) continue;
+        if(n >= 6){ if(verst && verst.afst > a.afst + 2){ maakStil(verst); verst = null; n--; } else break; }
+        maakLevend(a, data.groep); n++;
       }
     }
+    for(const a of L) if(a.levend){ try { beweegMens(a, lx, ly, lz, t, dt); } catch(e){ console.warn('mens beweegt niet', a.model.kort, e); maakStil(a); } }
   };
+  BINNEN.mensenStil = (data) => { if(data && data.mensen) for(const a of data.mensen) if(a.levend) maakStil(a); };
   // één werkplek: bureau met twee schermen, toetsenbord, muis; de gebruiker zit aan de +z kant
   function werkplek(ouder){
     const w = new THREE.Group(); ouder.add(w);
@@ -5549,6 +5780,7 @@ function verdiepingen(geb){
     const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, hw = (x1 - x0) / 2, hd = (z1 - z0) / 2;
     const vloerW = STAD_Y + k * 3.6 + 0.05;
     const kg = new THREE.Group(), kv = [];
+    const mensen = _mensenLijst = [];   // de mensen op deze verdieping (blijven los van de rest)
     const zetK = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x || 0, y || 0, z || 0); m.castShadow = true; m.receiveShadow = true; kg.add(m); return m; };
     // vloer (tapijt) en systeemplafond met lichtpanelen
     const vg = new THREE.PlaneGeometry(hw * 2 - 0.1, hd * 2 - 0.1); vg.rotateX(-Math.PI / 2); meterUV(vg, hw * 2, hd * 2); zetK(vg, tapijt, 0, 0.01, 0).castShadow = false;
@@ -5621,7 +5853,10 @@ function verdiepingen(geb){
     }
     platMaken(kg, []);
     samenvoegen(kg);
-    const data = {groep: kg, kv, kh, kd, hw, hd, cx, cz};
+    _mensenLijst = null;
+    for(const a of mensen){ a.x = a.p.position.x; a.z = a.p.position.z; a.rot = a.p.rotation.y; a.p = null; }
+    smeltMensen(kg, mensen);
+    const data = {groep: kg, kv, kh, kd, hw, hd, cx, cz, mensen};
     kantoorCache[sleutel] = data;
     return data;
   };
@@ -5676,6 +5911,7 @@ function binnenLicht(aan){   // binnen kaatst het licht van het tapijt en de mur
   else { h.groundColor.copy(_hemiBuiten.g); h.color.copy(_hemiBuiten.l); }
 }
 function zetKantoor(v){
+  if(KANTOOR.data && BINNEN.mensenStil) BINNEN.mensenStil(KANTOOR.data);   // de levende mensen worden weer standbeelden
   if(KANTOOR.data && KANTOOR.data.groep.parent) scene.remove(KANTOOR.data.groep);
   binnenLicht(v.k !== 0);
   if(v.k === 0){ Object.assign(KANTOOR, {actief: false, geb: null, li: -1, k: 0, vloer: 0, data: null}); return; }
@@ -5734,6 +5970,10 @@ function updateLift(){
     liftHint.textContent = IS_TOUCH ? '🛗 Tik hier voor de lift' : '🛗 Druk op L voor de lift';
     if(Math.abs(spelerY - KANTOOR.vloer) > 3.5 || Math.abs(lx) > KANTOOR.hw + 1 || Math.abs(lz) > KANTOOR.hd + 1) zetKantoor({k: 0});
     if(BINNEN.schermenBewegen) BINNEN.schermenBewegen(performance.now() / 1000);   // de spellen op de schermen bewegen
+    if(KANTOOR.actief && BINNEN.mensenLeven){   // de mensen vlak bij je leven: ademen, typen, knipperen, jou aankijken
+      const nu = performance.now() / 1000, dtM = Math.min(0.1, nu - (updateLift.vorige || nu)); updateLift.vorige = nu;
+      BINNEN.mensenLeven(KANTOOR.data, lx, camera.position.y - KANTOOR.vloer, lz, nu, dtM);
+    }
   } else if(!adminVlieg && spelerY < STAD_Y + 1 && spelerY > STAD_Y - 0.3){
     const l = GEB_RASTER.get(Math.floor(x / 16) + ',' + Math.floor(z / 16));
     if(l) for(const geb of l){
