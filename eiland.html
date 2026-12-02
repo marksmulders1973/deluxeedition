@@ -5926,7 +5926,7 @@ function verdiepingen(geb){
   //    vliegen omhoog, en dan vangt hij zich weer op
   //  • klap 3: KNOCK-OUT — hij valt achterover, blijft even liggen, krabbelt overeind en rent weg
   // Bij elke klap: een flits van sterretjes, een doffe klap en een korte schok in het beeld.
-  const _ka = new THREE.Vector3(), _kd = new THREE.Vector3(), _kq = new THREE.Quaternion();
+  const _ka = new THREE.Vector3(), _kd = new THREE.Vector3(), _kq = new THREE.Quaternion(), _kf = new THREE.Vector3(), _kz = new THREE.Vector3(), _ko = new THREE.Vector3(0, 1, 0);
   const KLAP_BOTTEN = ['Bip01_Spine1', 'Bip01_Neck', 'Bip01_L_UpperArm', 'Bip01_R_UpperArm', 'Bip01_L_Forearm', 'Bip01_R_Forearm'];
   // een bot dat we ná de mixer verdraaien: eerst zeker weten dat hij op zijn stand zónder verdraaiing staat
   function klapBot(w, n){
@@ -5998,36 +5998,62 @@ function verdiepingen(geb){
       if(w.wankel === undefined && w.val === undefined){ const terug = Math.exp(-dt * 1.2); w.ox *= terug; w.oz *= terug; if(Math.abs(w.ox) + Math.abs(w.oz) < 0.01){ w.ox = 0; w.oz = 0; } }
     }
     if(w.vlucht > 0) w.vlucht -= dt;
-    // de as waar hij omheen naar achteren klapt (dwars op de richting van de klap)
-    _ka.set(w.duwZ || 0, 0, -(w.duwX || 0)); _kd.set(w.duwX || 0, 0, w.duwZ || 1);
-    let kracht = 0, armen = 0, kantel = 0;
+    // ── v2 (Brian 2 dec: "maak realistischer"): geen plank meer die omvalt ──
+    // Wankelen: hij struikelt met echte pasjes achteruit, zijn romp draait weg van de klap en zijn
+    // armen zwaaien wijd om in evenwicht te blijven.
+    // Knock-out: eerst knikken zijn knieën en zakt hij in, dan valt hij achterover met zijn knieën
+    // omhoog en zijn armen wijd, hij stuitert even als hij neerkomt, zijn benen ploffen neer en zijn
+    // hoofd rolt opzij. Opstaan gaat in drie stappen: rechtop gaan zitten, op zijn hurken komen,
+    // en dan pas zijn benen strekken.
+    // De assen (in het stelsel van het rechtopstaande mens): _ka = dwars op de klap, _kf = waar hij
+    // naar kijkt, _kz = de as waar zijn knieën om buigen.
+    const lijn = (T, K) => { let i = 0; for(let q = 0; q < K.length - 1; q++) if(T >= K[q][0]) i = q; const g = Math.max(0, Math.min(1, (T - K[i][0]) / (K[i + 1][0] - K[i][0]))); return K[i][1] + (K[i + 1][1] - K[i][1]) * g * g * (3 - 2 * g); };
+    _ka.set(w.duwZ || 0, 0, -(w.duwX || 0)); if(_ka.lengthSq() < 0.01) _ka.set(1, 0, 0);
+    _kf.set(Math.sin(w.rot), 0, Math.cos(w.rot)); _kz.set(_kf.z, 0, -_kf.x);   // _kz = omhoog × kijkrichting
+    let kracht = 0, spreid = 0, kantel = 0, buk = 0, zit = 0, stap = 0, hoofdRol = 0, draaiWeg = 0;
     if(w.wankel !== undefined){
-      w.wankel += dt; const T = w.wankel, u = Math.min(1, T / 0.95);
+      w.wankel += dt; const T = w.wankel, u = Math.min(1, T / 1.0);
       kracht = Math.min(1, T / 0.07) * Math.pow(1 - u, 1.6) * (1 + 0.25 * Math.sin(T * 16));   // snel erin, wiebelend eruit
-      armen = Math.min(1, T / 0.1) * Math.pow(1 - u, 1.2);
-      if(T >= 0.95){ w.wankel = undefined; w.vlucht = 2.5; }
+      spreid = 0.95 * Math.min(1, T / 0.1) * Math.pow(1 - u, 1.1);
+      stap = Math.sin(T * 13) * Math.pow(1 - u, 0.8) * Math.min(1, T / 0.08);                    // struikelpasjes
+      buk = 0.22 * Math.min(1, T / 0.12) * (1 - u);                                              // even door de knieën
+      draaiWeg = 0.3 * kracht;
+      if(T >= 1.0){ w.wankel = undefined; w.vlucht = 2.5; }
     } else if(w.val !== undefined){
       w.val += dt; const T = w.val;
-      if(T < 0.55){ kantel = Math.pow(T / 0.55, 2); if(!w.dreun && T > 0.5){ w.dreun = true; try { geluidKlop(); schok = Math.max(schok, 0.6); } catch(e){} } }
-      else if(T < 3.2) kantel = 1 + 0.02 * Math.sin(T * 5) * Math.max(0, 1 - (T - 0.55) * 3);
-      else if(T < 4.1){ const g = (T - 3.2) / 0.9; kantel = 1 - g * g * (3 - 2 * g); }
-      else { w.val = undefined; w.dreun = false; w.vlucht = 7; try { zeg('🏃 Hij rent weg!'); } catch(e){} }
-      kracht = Math.min(1, T / 0.07) * Math.max(0, 1 - T / 0.6) * 0.8; armen = T < 3.2 ? Math.min(1, T / 0.12) : Math.max(0, 1 - (T - 3.2) / 0.6);
+      kantel = lijn(T, [[0, 0], [0.25, 0.1], [0.7, 1], [0.8, 0.955], [0.95, 1], [3.9, 1], [4.55, 0], [9, 0]]);
+      if(T > 0.25 && T < 0.7) kantel = 0.1 + 0.9 * Math.pow((T - 0.25) / 0.45, 2);               // vallen gaat steeds sneller
+      buk = lijn(T, [[0, 0], [0.25, 0.62], [0.7, 0.8], [1.2, 0.04], [3.2, 0.04], [3.9, 0.85], [4.55, 1], [5.3, 0], [9, 0]]);
+      zit = lijn(T, [[0, 0], [3.2, 0], [3.9, 1], [4.55, 0.35], [5.3, 0], [9, 0]]);
+      spreid = lijn(T, [[0, 0], [0.25, 0.6], [0.7, 1.35], [1.1, 1.2], [3.2, 1.2], [3.9, 0.35], [4.55, 0.45], [5.3, 0], [9, 0]]);
+      kracht = Math.min(1, T / 0.07) * Math.max(0, 1 - T / 0.5) + 0.5 * Math.max(0, 1 - Math.abs(T - 0.74) / 0.12);   // de klap, en de stuiter bij het neerkomen
+      hoofdRol = lijn(T, [[0, 0], [0.8, 0], [1.4, 0.45], [3.1, 0.45], [3.5, 0], [9, 0]]);
+      if(!w.dreun && T > 0.68){ w.dreun = true; try { geluidKlop(); schok = Math.max(schok, 0.6); } catch(e){} }
+      if(T >= 5.3){ w.val = undefined; w.dreun = false; w.vlucht = 7; try { zeg('🏃 Hij rent weg!'); } catch(e){} }
     }
     // de botten (ook als er niets aan de hand is: dan staan ze gewoon op hun eigen stand)
-    const ru = klapBot(w, 'Bip01_Spine1'), nk = klapBot(w, 'Bip01_Neck'), la = klapBot(w, 'Bip01_L_UpperArm'), ra = klapBot(w, 'Bip01_R_UpperArm'), lo = klapBot(w, 'Bip01_L_Forearm'), ro = klapBot(w, 'Bip01_R_Forearm');
-    if(kracht > 0.002 || armen > 0.002){
-      draaiWereld(ru, _ka, 0.42 * kracht); draaiWereld(nk, _ka, 0.55 * kracht);        // bovenlijf en hoofd klappen naar achteren
-      draaiWereld(la, _kd, 1.05 * armen * ARM_KANT); draaiWereld(ra, _kd, -1.05 * armen * ARM_KANT);   // de armen vliegen opzij omhoog
-      draaiWereld(lo, _ka, -0.5 * armen); draaiWereld(ro, _ka, -0.5 * armen);
+    const KB = (n) => klapBot(w, 'Bip01_' + n);
+    const onder = KB('Spine'), ru = KB('Spine1'), nk = KB('Neck'), la = KB('L_UpperArm'), ra = KB('R_UpperArm'), lo = KB('L_Forearm'), ro = KB('R_Forearm');
+    const ld = KB('L_Thigh'), rd = KB('R_Thigh'), ls = KB('L_Calf'), rs = KB('R_Calf');
+    if(kracht > 0.002 || spreid > 0.002 || buk > 0.002 || zit > 0.002 || Math.abs(stap) > 0.002 || hoofdRol > 0.002){
+      // benen: knieën buigen (dij naar voren, scheen naar achteren), plus de struikelpasjes
+      const kn = 1.0 * buk;
+      draaiWereld(ld, _kz, -(kn + 0.45 * Math.max(0, stap))); draaiWereld(ls, _kz, 2 * kn + 0.7 * Math.max(0, stap));
+      draaiWereld(rd, _kz, -(kn + 0.45 * Math.max(0, -stap))); draaiWereld(rs, _kz, 2 * kn + 0.7 * Math.max(0, -stap));
+      // romp: klapt naar achteren door de klap, buigt naar voren bij het gaan zitten, draait weg van de vuist
+      draaiWereld(onder, _ka, -0.35 * zit);
+      draaiWereld(ru, _ka, 0.42 * kracht - 0.75 * zit); draaiWereld(ru, _ko, draaiWeg);
+      draaiWereld(nk, _ka, 0.55 * kracht - 0.25 * zit); draaiWereld(nk, _kf, hoofdRol);
+      // armen: wijd opzij (links en rechts elk een andere kant op), ellebogen een beetje krom
+      draaiWereld(la, _kf, spreid * (1 + 0.15 * stap)); draaiWereld(ra, _kf, -spreid * (1 - 0.15 * stap));
+      draaiWereld(lo, _kz, -0.45 * Math.min(1, spreid)); draaiWereld(ro, _kz, -0.45 * Math.min(1, spreid));
     }
     if(w.klapQ) for(const n in w.klapQ) w.klapQ[n].eind.copy(w.klapQ[n].bot.quaternion);
-    // omvallen: het hele lijf kantelt om zijn voeten
-    if(kantel > 0.001){
-      w.groep.quaternion.premultiply(_kq.setFromAxisAngle(_ka.normalize(), kantel * Math.PI / 2));
-      w.groep.position.y = STOEP_Y + 0.13 * Math.min(1, kantel);
-    }
-    const vlek = w.groep.children[1]; if(vlek) vlek.visible = kantel < 0.15;
+    // het hele lijf: zakt door de knieën (voeten blijven op de stoep) en kantelt om zijn voeten
+    const zak = 0.84 * (1 - Math.cos(1.0 * buk)) * (1 - Math.min(1, kantel));
+    if(kantel > 0.001) w.groep.quaternion.premultiply(_kq.setFromAxisAngle(_ka.normalize(), kantel * Math.PI / 2));
+    w.groep.position.y = STOEP_Y + 0.13 * Math.min(1, kantel) - zak;
+    const vlek = w.groep.children[1]; if(vlek){ vlek.visible = kantel < 0.15; vlek.position.y = 0.012 + zak; }
   }
   const ARM_KANT = 1;
 
