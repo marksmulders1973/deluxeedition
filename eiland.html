@@ -76,6 +76,8 @@
   .loadVak{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;overflow:hidden}
   .loadIcoon{font-size:min(5.2vmin,38px);line-height:1}
   .loadVak svg{width:62%;height:auto;display:block}
+  #loadVuist,#loadPistool{cursor:pointer}
+  .loadVak.gekozen{border-color:#ffd24a;box-shadow:0 0 0 3px #ffd24a}   /* dit heb je nu in je hand */
   .loadNaam{font-size:min(1.5vmin,11px);font-weight:900;letter-spacing:0.5px;color:#16181c;line-height:1}
   /* het blauwe scherm van de shop: nog leeg, alleen een kruisje om terug te gaan */
   #shopScherm{position:fixed;inset:0;z-index:45;display:none;background:#1e63ff}
@@ -202,7 +204,7 @@
 <div id="doodScherm"><div class="kop">🔥 Je bent in de lava gevallen!</div><div class="sub">je begint zo weer op het strand…</div></div>
 <div id="geluidKnop">🔊</div>
 <button id="loadOut" type="button" tabindex="-1">🎒 LOAD OUT</button>
-<div id="loadOutPauze"><div id="loadOutRondje"><div class="loadVak" style="--x:0.0000;--y:-1.0000"><span class="loadIcoon">👊</span><span class="loadNaam">VUIST</span></div><div class="loadVak" style="--x:0.8660;--y:-0.5000"></div><div class="loadVak" style="--x:0.8660;--y:0.5000"></div><div class="loadVak" style="--x:0.0000;--y:1.0000"></div><div class="loadVak" style="--x:-0.8660;--y:0.5000"></div><div class="loadVak" style="--x:-0.8660;--y:-0.5000"><svg viewBox="0 0 64 44" aria-hidden="true"><path d="M4 8h44v-3h4v3h6a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H34c-1 5-4 8-9 8h-3l3 12a2 2 0 0 1-2 2.5H12a2 2 0 0 1-2-1.6L5 22H4a2 2 0 0 1-2-2V10a2 2 0 0 1 2-2z" fill="#16181c"/><path d="M27 20c0 4-2 6-5 6h-2l-1.5-6z" fill="#8d9299"/><rect x="8" y="11" width="46" height="2.5" rx="1" fill="#3a3f47"/></svg><span class="loadNaam">PISTOOL</span></div></div></div>
+<div id="loadOutPauze"><div id="loadOutRondje"><div class="loadVak" id="loadVuist" style="--x:0.0000;--y:-1.0000"><span class="loadIcoon">👊</span><span class="loadNaam">VUIST</span></div><div class="loadVak" style="--x:0.8660;--y:-0.5000"></div><div class="loadVak" style="--x:0.8660;--y:0.5000"></div><div class="loadVak" style="--x:0.0000;--y:1.0000"></div><div class="loadVak" style="--x:-0.8660;--y:0.5000"></div><div class="loadVak" id="loadPistool" style="--x:-0.8660;--y:-0.5000"><svg viewBox="0 0 64 44" aria-hidden="true"><path d="M4 8h44v-3h4v3h6a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H34c-1 5-4 8-9 8h-3l3 12a2 2 0 0 1-2 2.5H12a2 2 0 0 1-2-1.6L5 22H4a2 2 0 0 1-2-2V10a2 2 0 0 1 2-2z" fill="#16181c"/><path d="M27 20c0 4-2 6-5 6h-2l-1.5-6z" fill="#8d9299"/><rect x="8" y="11" width="46" height="2.5" rx="1" fill="#3a3f47"/></svg><span class="loadNaam">PISTOOL</span></div></div></div>
 <button id="itemShop" type="button" tabindex="-1">🛒 ITEM SHOP</button>
 <div id="shopScherm"><button id="shopDicht" type="button" title="terug naar het eiland">✕</button>
   <h2>🛒 ITEM SHOP</h2>
@@ -5558,7 +5560,7 @@ function verdiepingen(geb){
       klaar({kort, vrouw: info.vrouw, scene: g.scene, poses, B, rust, rustPos, W0, gebakken: {}, levend: null, houder: null});
     }, undefined, fout));
   }
-  BINNEN.ik = ik;   // (ook gebruikt door de zwemslag van de speler)
+  BINNEN.ik = ik; BINNEN.rol = rol;   // (ook gebruikt door de zwemslag en het pistool van de speler)
   BINNEN.laadMensen = () => {
     if(mensLaden) return mensLaden;
     mensLaden = fetch(MENS_MAP + 'mensen.json').then(r => r.json())
@@ -8766,6 +8768,7 @@ const pickaxe = new THREE.Group();
 }
 function zetPickaxe(vast){
   pickaxeVast = !!vast && pickaxeBezit;
+  if(pickaxeVast && typeof wapen !== 'undefined' && wapen === 'pistool') kiesWapen('vuist');   // één ding tegelijk in je hand
   pickaxe.visible = pickaxeVast;
   try { localStorage.setItem('deluxe-eiland-pickaxe-vast', pickaxeVast ? '1' : '0'); } catch(e) {}
   toonHout();
@@ -10263,6 +10266,41 @@ document.getElementById('loadOut').addEventListener('click', (e) => { e.stopProp
 document.getElementById('loadOutPauze').addEventListener('click', (e) => { e.stopPropagation(); zetPauze(false); });
 document.getElementById('loadOutRondje').addEventListener('click', (e) => { e.stopPropagation(); });   // klikken ín het rondje doet (nog) niets, ook niet verder spelen
 addEventListener('keydown', (e) => { if(e.code === 'Escape' && gepauzeerd) zetPauze(false); });
+// v5 (Brian 2 dec): klik op het pistool = een pistool in je hand; klik op de vuist = weer je blote vuist.
+let wapen = 'vuist';
+try { if(localStorage.getItem('deluxe-eiland-wapen') === 'pistool') wapen = 'pistool'; } catch(e){}
+// een pistool van blokjes: slede, loop, kolf, trekkerbeugel, vizier. Oorsprong = waar je hand hem vastpakt; +z = de loop, +y = omhoog.
+function maakPistool(){
+  const g = new THREE.Group();
+  const staal = new THREE.MeshStandardMaterial({color: 0x1d2025, metalness: 0.7, roughness: 0.38});
+  const grip = new THREE.MeshStandardMaterial({color: 0x2b2622, metalness: 0.1, roughness: 0.85});
+  const doos = (w, h, l, x, y, z, mat, rx) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, l), mat); m.position.set(x, y, z); if(rx) m.rotation.x = rx; m.castShadow = true; g.add(m); return m; };
+  doos(0.03, 0.036, 0.19, 0, 0.035, 0.055, staal);                 // slede
+  doos(0.026, 0.022, 0.15, 0, 0.008, 0.06, staal);                 // kast onder de slede
+  const loop = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.02, 10), staal); loop.rotation.x = Math.PI / 2; loop.position.set(0, 0.038, 0.158); g.add(loop);
+  doos(0.028, 0.115, 0.046, 0, -0.055, -0.012, grip, 0.24);        // kolf, iets schuin naar achteren
+  doos(0.006, 0.006, 0.05, 0, -0.03, 0.045, staal);                // trekkerbeugel (onderkant)
+  doos(0.006, 0.03, 0.006, 0, -0.016, 0.07, staal);                // trekkerbeugel (voorkant)
+  doos(0.005, 0.018, 0.006, 0, -0.012, 0.035, staal, -0.3);        // de trekker
+  doos(0.006, 0.008, 0.008, 0, 0.057, 0.14, staal);                // korrel (voor)
+  doos(0.016, 0.008, 0.008, 0, 0.057, -0.03, staal);               // vizier (achter)
+  return g;
+}
+// door je eigen ogen: het pistool zit aan je rechterhand (net als de pickaxe)
+const pistoolHand = maakPistool();
+pistoolHand.rotation.y = Math.PI; pistoolHand.position.set(0, 0.1, -0.24); pistoolHand.scale.setScalar(1.6); pistoolHand.visible = false;
+handen[1].add(pistoolHand);
+function kiesWapen(wat){
+  wapen = wat === 'pistool' ? 'pistool' : 'vuist';
+  try { localStorage.setItem('deluxe-eiland-wapen', wapen); } catch(e){}
+  if(wapen === 'pistool' && pickaxeVast) zetPickaxe(false);        // je hebt maar één ding tegelijk in je hand
+  pistoolHand.visible = wapen === 'pistool';
+  document.getElementById('loadVuist').classList.toggle('gekozen', wapen === 'vuist');
+  document.getElementById('loadPistool').classList.toggle('gekozen', wapen === 'pistool');
+}
+kiesWapen(wapen);
+document.getElementById('loadVuist').addEventListener('click', (e) => { e.stopPropagation(); kiesWapen('vuist'); zetPauze(false); zeg('👊 Vuist'); });
+document.getElementById('loadPistool').addEventListener('click', (e) => { e.stopPropagation(); kiesWapen('pistool'); zetPauze(false); zeg('🔫 Pistool in je hand'); });
 // ITEM SHOP (Brian 13 nov): klik = een blauw scherm over het hele spel, kruisje = terug. Er staat nog niets in.
 document.getElementById('itemShop').addEventListener('click', (e) => {
   e.currentTarget.blur();
@@ -12325,9 +12363,10 @@ function updateSpelerModel(dt){
   // extraBewegingen). Sta je stil of sla je, dan draait het lijf naar waar je kijkt.
   const loopt = v > 0.4 && v < 30 && S.snelheid > 0.3, slaatNu = performance.now() / 1000 - slagTijd < 0.75;
   if(loopt) S.loopYaw = Math.atan2(stapX, stapZ);
-  const doelYaw = (loopt && !slaatNu && S.loopYaw !== undefined) ? S.loopYaw : yaw + Math.PI;
+  const richt = wapen === 'pistool' && !zwemt;   // met het pistool in je hand kijkt je lijf waar jij kijkt
+  const doelYaw = (loopt && !slaatNu && !richt && S.loopYaw !== undefined) ? S.loopYaw : yaw + Math.PI;
   let dy = doelYaw - S.kijkYaw; while(dy > Math.PI) dy -= Math.PI * 2; while(dy < -Math.PI) dy += Math.PI * 2;
-  if(loopt || slaatNu || Math.abs(dy) > 1.2) S.kijkYaw += dy * Math.min(1, dt * (slaatNu ? 16 : 9));
+  if(loopt || slaatNu || richt || Math.abs(dy) > 1.2) S.kijkYaw += dy * Math.min(1, dt * (slaatNu || richt ? 16 : 9));
   S.groep.rotation.y = S.kijkYaw;
   // zwemmen: plat in het water, met een rustige beweging; anders rechtop
   // (gezicht naar beneden, hoofd vooruit; het kantelpunt ligt bij de heupen zodat hij in het water blijft)
@@ -12504,6 +12543,43 @@ function extraBewegingen(dt, lucht){
     draaiW(B.Head, OP, -rol * 0.85 - 0.95 * adem);
     draaiW(B.Head, ZIJ, (-0.3 * cr - 0.12 * tr) * zw + 0.2 * adem);
     S.groep.position.y += (0.025 * Math.sin(uL * 12.566) * cr + 0.045 * Math.sin(tt) * tr) * zw;   // het lijf deint mee met de slag
+  }
+  // ── pistool in je hand (Brian 2 dec: "als je op het pistool klikt krijg je een pistool in je hand") ──
+  // Het pistool hangt aan het bot van je rechterhand. Je arm wijst gestrekt naar voren (en omhoog of
+  // omlaag als jij omhoog of omlaag kijkt), je pols draait zo dat het pistool rechtop staat, en je
+  // vingers sluiten zich om de kolf.
+  {
+    const heeft = wapen === 'pistool';
+    if(heeft && !S.pistool && B.R_Hand && B.R_Finger2 && B.R_Finger0){
+      // hoe moet het pistool in de hand liggen? loop = richting van de vingers, bovenkant = kant van de duim
+      const ha = B.R_Hand, P = maakPistool();
+      const hp = ha.getWorldPosition(new THREE.Vector3()), d = B.R_Finger2.getWorldPosition(new THREE.Vector3()).sub(hp).normalize();
+      const l = B.R_Finger0.getWorldPosition(new THREE.Vector3()).sub(hp); l.addScaledVector(d, -l.dot(d)).normalize();
+      const x = new THREE.Vector3().crossVectors(l, d).normalize();
+      const wq = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, l, d));
+      P.quaternion.copy(ha.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(wq));
+      const plek = hp.clone().addScaledVector(d, 0.07).addScaledVector(l, 0.025); ha.worldToLocal(plek); P.position.copy(plek);
+      const sch = ha.getWorldScale(new THREE.Vector3()); P.scale.set(1 / sch.x, 1 / sch.y, 1 / sch.z);
+      ha.add(P); S.pistool = P;
+    }
+    if(S.pistool) S.pistool.visible = heeft;
+    S.richt = (S.richt || 0) + ((heeft && (S.zwem || 0) < 0.5 ? 1 : 0) - (S.richt || 0)) * Math.min(1, dt * 9);
+    if(S.richt > 0.01 && BINNEN.ik && B.R_UpperArm && B.R_Forearm && B.R_Hand){
+      const bo = B.R_UpperArm, on = B.R_Forearm, ha = B.R_Hand, k = -1, hoek = Math.max(-0.9, Math.min(0.9, pitch));
+      _zq0.copy(bo.quaternion); _zq1.copy(on.quaternion);
+      bo.getWorldPosition(_zs);
+      if(!S.armLang){ on.getWorldPosition(_zd); ha.getWorldPosition(_zp); S.armLang = _zd.distanceTo(_zs) + _zp.distanceTo(_zd); }
+      _zd.set(-k * 0.2, -0.04 + 0.9 * Math.sin(hoek) + 0.006 * Math.sin(t * 1.7), 0.9 * Math.cos(hoek)).multiplyScalar(S.armLang).applyQuaternion(Q).add(_zs);
+      _zp.set(k * 0.5, -1, -0.2).applyQuaternion(Q);
+      BINNEN.ik(bo, on, ha, _zd, _zp);
+      if(BINNEN.rol && B.R_Finger0) BINNEN.rol(on, ha, B.R_Finger0, OP);          // de duim (= de bovenkant van het pistool) naar boven
+      if(S.richt < 0.999){ _zq2.copy(bo.quaternion); bo.quaternion.copy(_zq0).slerp(_zq2, S.richt); _zq2.copy(on.quaternion); on.quaternion.copy(_zq1).slerp(_zq2, S.richt); }
+      bo.updateMatrixWorld(true);
+      // de vingers om de kolf
+      ha.getWorldPosition(_zs); B.R_Finger2.getWorldPosition(_zd).sub(_zs).normalize(); B.R_Finger0.getWorldPosition(_zp).sub(_zs);
+      _zp.addScaledVector(_zd, -_zp.dot(_zd)).normalize();
+      for(let vf = 1; vf <= 4; vf++) for(const lid of ['', '1', '2']) draaiW(B['R_Finger' + vf + lid], _zp, VUIST_KANT * k * (vf === 1 && lid === '' ? 0.5 : 1.15) * S.richt);
+    }
   }
   // ── slaan (Brian 2 dec: "als je op het vuistje klikt dat je slaat", daarna: "dat je echt zwaait") ──
   // Een echte ZWAAI, geen duwtje: eerst haal je uit (de vuist gaat naar achteren, je romp draait
