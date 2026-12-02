@@ -5998,7 +5998,7 @@ function verdiepingen(geb){
       if(w.klapWacht <= 0){
         w.klappen = (w.klappen || 0) + 1; w.v = 0; w.ovx = w.duwX * 3.4; w.ovz = w.duwZ * 3.4;
         const ko = w.klappen >= 3;
-        if(ko){ w.klappen = 0; w.val = 0; w.wankel = undefined; w.vecht = 0; w.slag = -1; } else { w.wankel = 0; w.vecht = 9; w.slagKlok = 0.5 + Math.random() * 0.5; w.slag = -1; }
+        if(ko){ w.klappen = 0; w.val = 0; w.wankel = undefined; w.vecht = 0; w.slag = -1; } else { w.wankel = 0; w.vecht = 9; w.slagKlok = 0.12 + Math.random() * 0.2; w.slag = -1; }
         klapFlits(w.x + (w.ox || 0) - w.duwX * 0.2, STOEP_Y + 1.45, w.z + (w.oz || 0) - w.duwZ * 0.2, ko);
         try { geluidKlop(); } catch(e){}
         try { schok = Math.max(schok, ko ? 0.5 : 0.25); } catch(e){}
@@ -6025,25 +6025,25 @@ function verdiepingen(geb){
       if(afst > 11 || Math.abs(spelerY - STOEP_Y) > 2.5 || KANTOOR.actief || dood) w.vecht = 0;
       if(w.vechtRot === undefined) w.vechtRot = w.rot;
       let dr = Math.atan2(tx, tz) - w.vechtRot; while(dr > Math.PI) dr -= Math.PI * 2; while(dr < -Math.PI) dr += Math.PI * 2;
-      w.vechtRot += dr * Math.min(1, dt * 8); w.rot = w.vechtRot; w.groep.rotation.set(0, w.rot, 0);
+      w.vechtRot += dr * Math.min(1, dt * 14); w.rot = w.vechtRot; w.groep.rotation.set(0, w.rot, 0);
       w.vechtV = 0;
-      if(w.wankel === undefined){
+      if(w.wankel === undefined || w.wankel > 0.35){   // (hij komt al terug terwijl hij nog nawankelt)
         dek = 1;
         if(afst > 1.35 && !(w.slag >= 0)){   // op je af lopen (maar niet van zijn blok af, en niet door een gevel)
-          const stapje = Math.min(afst - 1.3, 2.3 * dt), nx = wx + tx * stapje, nz = wz + tz * stapje, b = w.blok;
-          if(nx > b.x0 + 0.4 && nx < b.x1 - 0.4 && nz > b.z0 + 0.4 && nz < b.z1 - 0.4 && !stadBotst(nx, nz, STOEP_Y)){ w.ox += tx * stapje; w.oz += tz * stapje; w.vechtV = 2.3; }
+          const stapje = Math.min(afst - 1.3, 3.3 * dt), nx = wx + tx * stapje, nz = wz + tz * stapje, b = w.blok;
+          if(nx > b.x0 + 0.4 && nx < b.x1 - 0.4 && nz > b.z0 + 0.4 && nz < b.z1 - 0.4 && !stadBotst(nx, nz, STOEP_Y)){ w.ox += tx * stapje; w.oz += tz * stapje; w.vechtV = 3.3; }
         }
         w.slagKlok = (w.slagKlok === undefined ? 0.8 : w.slagKlok) - dt;
-        if(afst < 1.7 && w.slagKlok <= 0 && !(w.slag >= 0)){ w.slag = 0; w.slagRaak = false; w.slagKlok = 1.2 + Math.random() * 0.9; try { geluidZwaai(); } catch(e){} }
+        if(afst < 1.7 && w.slagKlok <= 0 && !(w.slag >= 0)){ w.slag = 0; w.slagRaak = false; w.slagKlok = 0.7 + Math.random() * 0.5; try { geluidZwaai(); } catch(e){} }
         if(w.slag >= 0){
-          w.slag += dt; slagF = w.slag / 0.62;
+          w.slag += dt; slagF = w.slag / 0.5;
           if(!w.slagRaak && slagF >= 0.44){ w.slagRaak = true; if(afst < 1.95 && !dood) spelerGeraakt(tx, tz); }
           if(slagF >= 1){ w.slag = -1; slagF = -1; }
         }
       } else w.slag = -1;
       if(w.vecht <= 0){ w.vechtRot = undefined; w.slag = -1; try { zeg('😤 Hij laat je met rust'); } catch(e){} }
     } else if(w.vechtRot !== undefined){ w.vechtRot = undefined; w.slag = -1; }
-    w.dekZ = (w.dekZ || 0) + (dek - (w.dekZ || 0)) * Math.min(1, dt * 7);
+    w.dekZ = (w.dekZ || 0) + (dek - (w.dekZ || 0)) * Math.min(1, dt * 14);
     // ── v2 (Brian 2 dec: "maak realistischer"): geen plank meer die omvalt ──
     // Wankelen: hij struikelt met echte pasjes achteruit, zijn romp draait weg van de klap en zijn
     // armen zwaaien wijd om in evenwicht te blijven.
@@ -6058,13 +6058,13 @@ function verdiepingen(geb){
     _kf.set(Math.sin(w.rot), 0, Math.cos(w.rot)); _kz.set(_kf.z, 0, -_kf.x);   // _kz = omhoog × kijkrichting
     let kracht = 0, spreid = 0, kantel = 0, buk = 0, zit = 0, stap = 0, hoofdRol = 0, draaiWeg = 0;
     if(w.wankel !== undefined){
-      w.wankel += dt; const T = w.wankel, u = Math.min(1, T / 1.0);
+      w.wankel += dt; const T = w.wankel, u = Math.min(1, T / 0.65);   // (korter dan eerst: hij herstelt zich sneller)
       kracht = Math.min(1, T / 0.07) * Math.pow(1 - u, 1.6) * (1 + 0.25 * Math.sin(T * 16));   // snel erin, wiebelend eruit
       spreid = 0.95 * Math.min(1, T / 0.1) * Math.pow(1 - u, 1.1);
       stap = Math.sin(T * 13) * Math.pow(1 - u, 0.8) * Math.min(1, T / 0.08);                    // struikelpasjes
       buk = 0.22 * Math.min(1, T / 0.12) * (1 - u);                                              // even door de knieën
       draaiWeg = 0.3 * kracht;
-      if(T >= 1.0){ w.wankel = undefined; }
+      if(T >= 0.65){ w.wankel = undefined; }
     } else if(w.val !== undefined){
       w.val += dt; const T = w.val;
       kantel = lijn(T, [[0, 0], [0.25, 0.1], [0.7, 1], [0.8, 0.955], [0.95, 1], [3.9, 1], [4.55, 0], [9, 0]]);
