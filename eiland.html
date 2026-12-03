@@ -5968,11 +5968,18 @@ function verdiepingen(geb){
   // Pakken ze je, dan word je teruggezet op het strand en is je bounty weer 0. Schiet je een agent neer,
   // dan gaat je bounty omhoog en komt er een nieuwe bij.
   STRAAT.politie = [];
+  const POLITIE_GEEFT_OP = 195;   // seconden = 3,25 minuut
   const grondOp = (x, z, y) => { const a = hoogteOp(x, z), b = stadGrond(x, z, y); return b === null || b === undefined ? a : Math.max(a, b); };
   BINNEN.politieWeg = () => { for(const w of STRAAT.politie) scene.remove(w.groep); STRAAT.politie.length = 0; };
   function updateAgenten(dt, px, pz, tonen){
     const P = STRAAT.politie, lvl = typeof bountyLvl === 'number' ? bountyLvl : 0;
-    if(lvl < 1){ if(P.length) BINNEN.politieWeg(); return; }
+    if(lvl < 1){ if(P.length) BINNEN.politieWeg(); STRAAT.polTijd = 0; STRAAT.polLvl = 0; STRAAT.polOp = false; return; }
+    // Brian 3 dec 2026: "na 3,25 min stoppen ze met achter je aan komen". De klok loopt vanaf het begin van de
+    // achtervolging. Doe je daarna weer iets (bounty omhoog), dan begint er een nieuwe achtervolging.
+    if(lvl > (STRAAT.polLvl || 0)){ STRAAT.polLvl = lvl; STRAAT.polTijd = 0; STRAAT.polOp = false; }
+    if(STRAAT.polOp) return;
+    STRAAT.polTijd = (STRAAT.polTijd || 0) + dt;
+    if(STRAAT.polTijd >= POLITIE_GEEFT_OP){ STRAAT.polOp = true; BINNEN.politieWeg(); return; }
     STRAAT.polKlok = (STRAAT.polKlok || 0) - dt;
     if(tonen && P.length < Math.min(5, 1 + lvl) && STRAAT.polKlok <= 0){   // er komt er een bij, een eind verderop
       STRAAT.polKlok = 1.2;
