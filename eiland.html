@@ -166,7 +166,8 @@
      🎮 controller: linkerstick = lopen · rechterstick = kijken · A = springen · RT = slaan (druk op A om te beginnen)<br>
      🏊 in het water kun je zwemmen — maar niet te ver!</p>
   <p style="font-size:10px;opacity:0.6">🗽 Vrijheidsbeeld: 3D-scan door Scan the World / Cool3DModel (CC BY) · mensen: Microsoft Rocketbox (MIT)</p>
-  <button class="knop">▶ STAP OP HET EILAND</button>
+  <button class="knop" id="startKnop" style="opacity:0.55">⏳ HET EILAND WORDT GEBOUWD…</button>
+  <p id="laadRegel" style="font-size:14px;font-weight:700;margin-top:12px">Even wachten: het eiland wordt gebouwd. Op een Xbox of een oude telefoon kan dat wel een minuut duren.</p>
 </div>
 
 <a id="thuis" href="index.html">← deluxeedition.nl</a>
@@ -222,6 +223,11 @@
   <button class="knop" onclick="document.getElementById('winscherm').style.display='none'">▶ VERDER ONTDEKKEN</button>
 </div>
 
+<script>
+// 🩺 (Brian 3 dec 2026, Xbox) Gaat er bij het bouwen iets mis, dan staat dat op het startscherm in plaats van dat de knop niets doet.
+window.__laadStart = Date.now(); window.__laadKlaar = false;
+addEventListener('error', function(e){ if(window.__laadKlaar) return; var r = document.getElementById('laadRegel'); if(r){ r.style.color = '#ffb0b0'; r.textContent = '❌ Het bouwen ging mis: ' + (e.message || 'een bestand laadde niet') + (e.lineno ? ' (regel ' + e.lineno + ')' : '') + ' — maak hier een foto van voor Claude.'; } }, true);
+</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/SkeletonUtils.js"></script>
@@ -610,7 +616,7 @@ function meld(tekst, altijd){
     MELDING.el.style.cssText = 'position:fixed;left:8px;top:8px;z-index:99;max-width:70vw;background:rgba(0,0,0,0.8);color:#7dffb0;font:12px/1.5 Consolas,monospace;padding:8px 10px;border-radius:8px;pointer-events:none;white-space:pre-wrap';
     document.body.appendChild(MELDING.el);
   }
-  MELDING.el.textContent = MELDING.regels.join('\n');
+  MELDING.el.textContent = MELDING.regels.join('\n') + (MELDING.fps ? '\n' + MELDING.fps : '');
 }
 addEventListener('error', e => { if(MELDING.fouten++ < 6) meld('FOUT: ' + (e.message || e) + ' (regel ' + (e.lineno || '?') + ')'); });
 renderer.domElement.addEventListener('webglcontextlost', e => { e.preventDefault(); meld('⚠️ De videokaart is gestopt met tekenen (het spel is te zwaar voor dit toestel). Laad de pagina opnieuw.', true); });
@@ -10691,6 +10697,12 @@ document.getElementById('shopDicht').addEventListener('click', (e) => {
 // 14. START + DE GAME-LOOP
 // ══════════════════════════════════════════════════════════════════
 let gestart = false, vorigeTijd = 0, schaduwTeller = 0;
+// het eerste beeld tekenen duurt het langst (alle plaatjes en schaduwen gaan dan naar de videokaart)
+const eersteBeeld = document.createElement('div');
+eersteBeeld.style.cssText = 'position:fixed;inset:0;z-index:58;display:none;align-items:center;justify-content:center;text-align:center;background:#0a1a24;color:#fff;font:800 24px system-ui,sans-serif;padding:20px;pointer-events:none';
+eersteBeeld.textContent = '🎨 Het eerste beeld wordt getekend… (op een Xbox kan dit even duren)';
+document.body.appendChild(eersteBeeld);
+let eersteBeeldStart = 0, beeldTeller = 0, fpsTeller = 0, fpsKlok = 0;
 
 document.querySelector('#start .knop').addEventListener('click', () => {
   gestart = true; apToon();
@@ -10700,6 +10712,7 @@ document.querySelector('#start .knop').addEventListener('click', () => {
   updateTeller();
   startGeluid();
   if(!IS_TOUCH) renderer.domElement.requestPointerLock();
+  eersteBeeld.style.display = 'flex'; eersteBeeldStart = performance.now();   // (het eerste beeld kan lang duren: dan zie je dat er iets gebeurt)
   zeg('🏝️ welkom op je eiland!');
 });
 
@@ -13143,9 +13156,17 @@ function loop(nu){
   renderer.render(scene, camera);
   if(achter) camera.position.copy(_oog);      // …en weer terug (het spel rekent met je ogen)
   _m.render += performance.now() - _t; _m.frames++;
+  if(gestart && ++beeldTeller === 2){ eersteBeeld.style.display = 'none'; meld('eerste beeld na ' + ((performance.now() - eersteBeeldStart) / 1000).toFixed(1) + ' s'); }
+  if(++fpsTeller && t - fpsKlok >= 3){ MELDING.fps = Math.round(fpsTeller / (t - fpsKlok)) + ' beeldjes per seconde'; fpsTeller = 0; fpsKlok = t; if(MELDING.el) MELDING.el.textContent = MELDING.regels.join('\n') + '\n' + MELDING.fps; }
   if(_m.frames === 1) tik('eerste beeldje getekend');
 }
 tik('rest (klaar)');
+// ✅ alles is gebouwd: nu pas doet de startknop het
+window.__laadKlaar = true;
+{ const k = document.getElementById('startKnop'), r = document.getElementById('laadRegel'), sec = Math.round((Date.now() - window.__laadStart) / 1000);
+  k.textContent = '▶ STAP OP HET EILAND'; k.style.opacity = '1';
+  r.textContent = '✅ Het eiland is klaar (gebouwd in ' + sec + ' s). Klik op de knop' + (IS_TOUCH ? '.' : ' of druk op A op je controller.');
+  meld('gebouwd in ' + sec + ' s'); }
 requestAnimationFrame(loop);
 </script>
 <script src="smiles-widget.js"></script>
