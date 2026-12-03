@@ -235,6 +235,10 @@
 // ══════════════════════════════════════════════════════════════════
 
 const IS_TOUCH = matchMedia('(pointer:coarse)').matches;
+// 🎮 Xbox (Brian 3 dec 2026: "alleen een wit scherm op de Xbox"): de browser van de Xbox krijgt de lichte
+// versie van het eiland (zoals de telefoon) en tekent niet scherper dan nodig. Zelf proberen: ?licht=1
+const IS_XBOX = /Xbox/i.test(navigator.userAgent);
+const ZUINIG = IS_TOUCH || IS_XBOX || /[?&]licht=1/.test(location.search);
 // ⏱ laadtijd-meting (blijft staan: handig als het spel traag laadt — kijk in de console)
 const _tik0 = performance.now(); let _tikVorig = _tik0;
 function tik(naam){ const nu = performance.now(); console.log('⏱ ' + naam + ': ' + Math.round(nu - _tikVorig) + ' ms (totaal ' + Math.round(nu - _tik0) + ')'); _tikVorig = nu; }
@@ -585,8 +589,8 @@ const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(72, innerWidth/innerHeight, 0.1, 6000);
 scene.add(camera);                                      // nodig: je handen hangen aan de camera
 
-const renderer = new THREE.WebGLRenderer({antialias:!IS_TOUCH});
-renderer.setPixelRatio(Math.min(devicePixelRatio, IS_TOUCH ? 1.5 : 2));
+const renderer = new THREE.WebGLRenderer({antialias:!ZUINIG});
+renderer.setPixelRatio(IS_XBOX ? 1 : Math.min(devicePixelRatio, ZUINIG ? 1.5 : 2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -595,6 +599,27 @@ renderer.shadowMap.type = THREE.PCFShadowMap;
 // een hoop rekenwerk (vooral op een telefoon).
 renderer.shadowMap.autoUpdate = false;
 document.body.appendChild(renderer.domElement);
+// 🩺 Gaat het tekenen mis (bv. op de Xbox), dan zie je in beeld WAT er mis is, in plaats van een leeg scherm.
+// Altijd in beeld op de Xbox en met ?test=1; op andere toestellen alleen als er echt iets stukgaat.
+const MELDING = {el: null, regels: [], fouten: 0};
+function meld(tekst, altijd){
+  MELDING.regels.push(String(tekst).slice(0, 160)); if(MELDING.regels.length > 9) MELDING.regels.shift();
+  if(!(altijd || IS_XBOX || /[?&]test=1/.test(location.search))) return;
+  if(!MELDING.el){
+    MELDING.el = document.createElement('div');
+    MELDING.el.style.cssText = 'position:fixed;left:8px;top:8px;z-index:99;max-width:70vw;background:rgba(0,0,0,0.8);color:#7dffb0;font:12px/1.5 Consolas,monospace;padding:8px 10px;border-radius:8px;pointer-events:none;white-space:pre-wrap';
+    document.body.appendChild(MELDING.el);
+  }
+  MELDING.el.textContent = MELDING.regels.join('\n');
+}
+addEventListener('error', e => { if(MELDING.fouten++ < 6) meld('FOUT: ' + (e.message || e) + ' (regel ' + (e.lineno || '?') + ')'); });
+renderer.domElement.addEventListener('webglcontextlost', e => { e.preventDefault(); meld('⚠️ De videokaart is gestopt met tekenen (het spel is te zwaar voor dit toestel). Laad de pagina opnieuw.', true); });
+renderer.domElement.addEventListener('webglcontextrestored', () => meld('De videokaart doet het weer.', true));
+try {
+  const gl = renderer.getContext(), dbg = gl.getExtension('WEBGL_debug_renderer_info');
+  meld('scherm ' + innerWidth + 'x' + innerHeight + ' · scherpte ' + devicePixelRatio + ' → ' + renderer.getPixelRatio() + ' · ' + (ZUINIG ? 'lichte versie' : 'volle versie') + (IS_XBOX ? ' · Xbox' : '') + (IS_TOUCH ? ' · touch' : ''));
+  meld('webgl' + (renderer.capabilities.isWebGL2 ? '2' : '1') + ' · max plaatje ' + renderer.capabilities.maxTextureSize + ' · ' + (dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : 'kaart onbekend'));
+} catch(e){ meld('webgl-info lukt niet: ' + e.message); }
 
 // ══════════════════════════════════════════════════════════════════
 // 2b. DE LUCHT (Brian, 5 sep: "maak de lucht 10× realistischer en laat
@@ -623,7 +648,7 @@ function luchtTextuur(){
   // dan er net boven: dan is het een bovenrand die zon vangt (wit), anders
   // zit het in de schaduw (grijsblauw). Drie lagen: bolle stapelwolken,
   // platte gelaagde banden vlak boven de horizon, en dunne sluiers hoog.
-  const W = IS_TOUCH ? 1024 : 2048, H = W / 2;
+  const W = ZUINIG ? 1024 : 2048, H = W / 2;
   const c = document.createElement('canvas'); c.width = W; c.height = H;
   const g = c.getContext('2d');
   let zaadL = 424242;
@@ -768,7 +793,7 @@ scene.fog = new THREE.Fog(0xa9dcef, 250, 2800);
 const zon = new THREE.DirectionalLight(0xfff3d0, 0.95);
 zon.position.set(70, 95, 45);
 zon.castShadow = true;
-zon.shadow.mapSize.set(IS_TOUCH ? 1024 : 1536, IS_TOUCH ? 1024 : 1536);
+zon.shadow.mapSize.set(ZUINIG ? 1024 : 1536, ZUINIG ? 1024 : 1536);
 zon.shadow.camera.left = -70; zon.shadow.camera.right = 70;
 zon.shadow.camera.top  =  70; zon.shadow.camera.bottom = -70;
 zon.shadow.camera.far = 250;
@@ -856,7 +881,7 @@ function metWrap(N, x, y, r, teken){
 }
 
 function grasTextuur(){
-  const N = IS_TOUCH ? 512 : 1024;
+  const N = ZUINIG ? 512 : 1024;
   const s = N / 1024;                       // alle maten schalen mee
   const c = document.createElement('canvas'); c.width = c.height = N;
   const g = c.getContext('2d');
@@ -894,7 +919,7 @@ function grasTextuur(){
   // ── de sprietjes zelf ──
   // Eerst allemaal bedenken, dan sorteren op helderheid: donkere sprieten
   // onderop (in de schaduw), lichte bovenop (in de zon). Dat geeft diepte.
-  const AANTAL = IS_TOUCH ? 9000 : 30000;
+  const AANTAL = ZUINIG ? 9000 : 30000;
   const sprieten = [];
   for(let i = 0; i < AANTAL; i++){
     const x = vast() * N, y = vast() * N;
@@ -932,7 +957,7 @@ function grasTextuur(){
     });
   }
   // ── pluisjes/zaadjes in het wilde gras: kleine lichte stipjes ──
-  for(let i = 0; i < (IS_TOUCH ? 150 : 500); i++){
+  for(let i = 0; i < (ZUINIG ? 150 : 500); i++){
     const x = vast() * N, y = vast() * N;
     if(vast() > inPlek(plukken, x, y) * 1.4) continue;
     const r = (1.2 + vast() * 2.2) * s;
@@ -949,7 +974,7 @@ function grasTextuur(){
 
 // ── 3b. HET ZAND: korrels, windribbels en schelpjes ──
 function zandTextuur(){
-  const N = IS_TOUCH ? 256 : 512;
+  const N = ZUINIG ? 256 : 512;
   const c = document.createElement('canvas'); c.width = c.height = N;
   const g = c.getContext('2d');
   const beeld = g.createImageData(N, N), d = beeld.data;
@@ -998,7 +1023,7 @@ function vlekTextuur(){
   return t;
 }
 
-const GROND_VAKJES = IS_TOUCH ? 160 : 320;           // 2900 m / 320 = 9 m per vakje
+const GROND_VAKJES = ZUINIG ? 160 : 320;           // 2900 m / 320 = 9 m per vakje
 const grondGeo = new THREE.PlaneGeometry(290 * SCHAAL, 290 * SCHAAL, GROND_VAKJES, GROND_VAKJES);
 grondGeo.rotateX(-Math.PI/2);
 {
@@ -1101,7 +1126,7 @@ const grondMateriaal = new THREE.MeshPhongMaterial({
   vertexColors: true,
   map: grasTex,
   bumpMap: grasTex,                 // zet het reliëf aan; het rekenwerk vervangen we hieronder
-  bumpScale: IS_TOUCH ? 0.010 : 0.016,
+  bumpScale: ZUINIG ? 0.010 : 0.016,
   shininess: 5,
   specular: new THREE.Color(0x181810)
 });
@@ -1242,7 +1267,7 @@ function zeeRuisTextuur(){
 // een mooie, vloeiende waterlijn.
 const ZEE_MAAT = 300 * SCHAAL, ZEE_MAX_DIEP = 20;
 function dieptekaart(){
-  const N = IS_TOUCH ? 512 : 1024;                    // ~3 m per pixel
+  const N = ZUINIG ? 512 : 1024;                    // ~3 m per pixel
   const c = document.createElement('canvas'); c.width = c.height = N;
   const g = c.getContext('2d');
   const beeld = g.createImageData(N, N), d = beeld.data;
@@ -1264,7 +1289,7 @@ function dieptekaart(){
 
 // de lagune: een fijn raster, want de golven worden nu op de grafische
 // kaart uitgerekend — dat kost de processor niks meer
-const ZEE_VAKJES = IS_TOUCH ? 128 : 256;            // 3000 m / 256 = 11,7 m per vakje
+const ZEE_VAKJES = ZUINIG ? 128 : 256;            // 3000 m / 256 = 11,7 m per vakje
 const zeeGeo = new THREE.PlaneGeometry(ZEE_MAAT, ZEE_MAAT, ZEE_VAKJES, ZEE_VAKJES);
 zeeGeo.rotateX(-Math.PI/2);
 {
@@ -1279,7 +1304,7 @@ const zeeMateriaal = new THREE.ShaderMaterial({
   transparent: true,
   side: THREE.DoubleSide,
   fog: true,
-  defines: IS_TOUCH ? {MOBIEL: 1} : {},
+  defines: ZUINIG ? {MOBIEL: 1} : {},
   uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {
     tijd:        {value: 0},
     ruis:        {value: null},
@@ -1781,7 +1806,7 @@ function metKamers(mat, soort, texMeter, tint){
 }
 
 (function bouwNewYork(){
-  const KLEIN = IS_TOUCH;
+  const KLEIN = ZUINIG;
   const BP = STADPLAN.blokken;
   let zaad = 1626;      // vaste toevalsgetallen: de stad ziet er elke keer hetzelfde uit
   const r = () => { zaad = (zaad * 16807) % 2147483647; return zaad / 2147483647; };
@@ -3260,7 +3285,7 @@ function updateStad(dt, t){
 // ═════════════════════════════════════════════════════════════════
 (function bouwCastleDoom(){
   const C = KASTEEL, Y = C.h;
-  const KLEIN = IS_TOUCH;
+  const KLEIN = ZUINIG;
   let zaad = 777;
   const r = () => { zaad = (zaad * 16807) % 2147483647; return zaad / 2147483647; };
   const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
@@ -4973,7 +4998,7 @@ function verdiepingen(geb){
 }
 
 (function bouwBinnen(){
-  const KLEIN = IS_TOUCH;
+  const KLEIN = ZUINIG;
   let zaad = 2210;   // eigen vaste toevalsgetallen
   const r = () => { zaad = (zaad * 16807) % 2147483647; return zaad / 2147483647; };
   const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
@@ -5840,7 +5865,7 @@ function verdiepingen(geb){
   // Er lopen er alleen een stuk of 18 rond in de buurt waar jij bent; wie ver achter je raakt,
   // duikt ergens anders (buiten beeld) weer op. Zo is de hele stad bevolkt zonder dat het traag wordt.
   const STOEP_Y = STAD_Y + STOEP_H;
-  const STRAAT = {lijst: [], max: IS_TOUCH ? 8 : 18, anim: null, laden: null, klok: 0, teller: 0};
+  const STRAAT = {lijst: [], max: ZUINIG ? 8 : 18, anim: null, laden: null, klok: 0, teller: 0};
   BINNEN.straat = STRAAT;
   function laadLoopAnims(){
     if(STRAAT.laden) return STRAAT.laden;
@@ -6590,7 +6615,7 @@ function updateLift(){
     const lx = x - KANTOOR.cx, lz = z - KANTOOR.cz, d = KANTOOR.data;
     const voorDeur = Math.abs(lx) < d.kh + 0.6 && lz > d.kd && lz < d.kd + 2.4;
     inLiftZone = voorDeur && Math.abs(spelerY - KANTOOR.vloer) < 1.2 && !adminVlieg;
-    liftHint.textContent = IS_TOUCH ? '🛗 Tik hier voor de lift' : '🛗 Druk op L voor de lift';
+    liftHint.textContent = IS_TOUCH ? '🛗 Tik hier voor de lift' : (typeof PAD !== 'undefined' && PAD.gezien) ? '🛗 Druk op X voor de lift' : '🛗 Druk op L voor de lift';
     if(Math.abs(spelerY - KANTOOR.vloer) > 3.5 || Math.abs(lx) > KANTOOR.hw + 1 || Math.abs(lz) > KANTOOR.hd + 1) zetKantoor({k: 0});
     if(BINNEN.schermenBewegen) BINNEN.schermenBewegen(performance.now() / 1000);   // de spellen op de schermen bewegen
     if(KANTOOR.actief && BINNEN.mensenLeven){   // de mensen vlak bij je leven: ademen, typen, knipperen, jou aankijken
@@ -6614,7 +6639,7 @@ function updateLift(){
         break;
       }
     }
-    liftHint.textContent = IS_TOUCH ? '🛗 Tik hier: met de lift naar binnen' : '🛗 Druk op L: met de lift naar binnen';
+    liftHint.textContent = IS_TOUCH ? '🛗 Tik hier: met de lift naar binnen' : (typeof PAD !== 'undefined' && PAD.gezien) ? '🛗 Druk op X: met de lift naar binnen' : '🛗 Druk op L: met de lift naar binnen';
   }
   liftHint.style.display = (inLiftZone && !liftOpen && !liftBezig) ? 'block' : 'none';
 }
@@ -6794,7 +6819,7 @@ function maakBladTextuur(){
 // De drager: een simpele strook die netjes doorbuigt. De vorm van het
 // blad komt volledig uit het plaatje hierboven.
 function maakBladGeometrie(){
-  const N = IS_TOUCH ? 6 : 8;          // segmenten langs de steel
+  const N = ZUINIG ? 6 : 8;          // segmenten langs de steel
   const L = 3.9;
   const pos = [], uv = [], idx = [];
   let v = 0;
@@ -6820,8 +6845,8 @@ const palmen = [];        // om tegenaan te botsen + om kokosnoten onder te legg
 const bladData = [];      // alles wat een blad nodig heeft om in de wind te wiegen
 let bladMesh = null, stammen = null, hangNoten = null;   // (globaal: het hak-systeem moet erbij kunnen)
 {
-  const AANTAL = IS_TOUCH ? 220 : 520;    // groot eiland: veel meer palmen, in groepjes (700 gaf 9 fps)
-  const BLAD_JONG = IS_TOUCH ? 13 : 17;  // groene bladeren in de kruin
+  const AANTAL = ZUINIG ? 220 : 520;    // groot eiland: veel meer palmen, in groepjes (700 gaf 9 fps)
+  const BLAD_JONG = ZUINIG ? 13 : 17;  // groene bladeren in de kruin
   const BLAD_DOOD = 3;                   // bruine, afhangende oude bladeren
   const PER_PALM = BLAD_JONG + BLAD_DOOD;
 
@@ -6970,7 +6995,7 @@ const bladDummy = new THREE.Object3D();
 let windTeller = 0;
 function updateWind(t){
   // niet elk beeldje opnieuw — dat scheelt rekenwerk en je ziet het verschil niet
-  if(++windTeller % (IS_TOUCH ? 3 : 2) !== 0) return;
+  if(++windTeller % (ZUINIG ? 3 : 2) !== 0) return;
   const storm = (typeof onweerKracht !== 'undefined') ? onweerKracht : 0;
   // de wind wordt sterker en zwakker; bij onweer: harde vlagen (tot 4x zo hard) die aanzwellen
   const vlaag = (0.6 + 0.4 * Math.sin(t * 0.23)) * (1 + 3 * storm) + storm * 1.5 * Math.max(0, Math.sin(t * 0.7) * Math.sin(t * 0.31 + 1));
@@ -7263,14 +7288,14 @@ const stenen = [];        // alle rotsen: om te hakken (Brian 5 sep)
 {
   const SOORTEN = [
     // grote liggende rotsblokken
-    {zaadje: 0.9,  mos: 0.80, detail: 1, aantal: IS_TOUCH ? 32 : 52, maat: [1.7, 2.7], vorm: [1.15, 0.62, 1.35], uv: 3.4},
+    {zaadje: 0.9,  mos: 0.80, detail: 1, aantal: ZUINIG ? 32 : 52, maat: [1.7, 2.7], vorm: [1.15, 0.62, 1.35], uv: 3.4},
     // rechtopstaande rotspunten
-    {zaadje: 2.3,  mos: 0.45, detail: 1, aantal: IS_TOUCH ? 24 : 40, maat: [1.2, 2.0], vorm: [0.72, 1.55, 0.80], uv: 2.8},
+    {zaadje: 2.3,  mos: 0.45, detail: 1, aantal: ZUINIG ? 24 : 40, maat: [1.2, 2.0], vorm: [0.72, 1.55, 0.80], uv: 2.8},
     // gedrongen keien
-    {zaadje: 3.6,  mos: 1.15, detail: 1, aantal: IS_TOUCH ? 56 : 100, maat: [0.8, 1.6], vorm: [1.10, 0.78, 1.00], uv: 2.2},
+    {zaadje: 3.6,  mos: 1.15, detail: 1, aantal: ZUINIG ? 56 : 100, maat: [0.8, 1.6], vorm: [1.10, 0.78, 1.00], uv: 2.2},
     // kleine brokken
-    {zaadje: 6.3,  mos: 0.45, detail: 1, aantal: IS_TOUCH ? 56 : 100, maat: [0.5, 1.2], vorm: [1.00, 0.85, 1.20], uv: 1.8},
-    {zaadje: 11.7, mos: 0.65, detail: 1, aantal: IS_TOUCH ? 44 : 80, maat: [0.6, 1.4], vorm: [1.30, 0.70, 0.90], uv: 2.0},
+    {zaadje: 6.3,  mos: 0.45, detail: 1, aantal: ZUINIG ? 56 : 100, maat: [0.5, 1.2], vorm: [1.00, 0.85, 1.20], uv: 1.8},
+    {zaadje: 11.7, mos: 0.65, detail: 1, aantal: ZUINIG ? 44 : 80, maat: [0.6, 1.4], vorm: [1.30, 0.70, 0.90], uv: 2.0},
   ];
   const gruisPlek = [];
   for(const soort of SOORTEN){
@@ -7308,7 +7333,7 @@ const stenen = [];        // alle rotsen: om te hakken (Brian 5 sep)
   }
 
   // ── gruis: kleine brokjes die van de grote stenen zijn afgebroken ──
-  const GRUIS = gruisPlek.length * (IS_TOUCH ? 3 : 5);
+  const GRUIS = gruisPlek.length * (ZUINIG ? 3 : 5);
   const gruis = new THREE.InstancedMesh(
     maakSteenGeometrie(8.1, 0.35, 0, 5.5),
     new THREE.MeshPhongMaterial({
@@ -7322,7 +7347,7 @@ const stenen = [];        // alle rotsen: om te hakken (Brian 5 sep)
   const d = new THREE.Object3D(), c = new THREE.Color();
   let k = 0;
   for(const g of gruisPlek){
-    for(let j = 0; j < (IS_TOUCH ? 3 : 5); j++){
+    for(let j = 0; j < (ZUINIG ? 3 : 5); j++){
       const a = rnd() * 6.28, af = g.r * (0.9 + rnd() * 1.6);
       const x = g.x + Math.cos(a) * af, z = g.z + Math.sin(a) * af;
       const m = 0.10 + rnd() * 0.22;
@@ -7360,8 +7385,8 @@ function maakStruikGeometrie(zaadje){
   // buiten en omlaag, met langs die steel vijf paar kleine naaldjes die
   // schuin naar voren wijzen. Dat is wat een conifeer zijn veerachtige,
   // krullende uiterlijk geeft.
-  const TAKKEN = IS_TOUCH ? 16 : 24;
-  const BLAADJES = IS_TOUCH ? 5 : 6;      // paren naaldjes langs elke steel
+  const TAKKEN = ZUINIG ? 16 : 24;
+  const BLAADJES = ZUINIG ? 5 : 6;      // paren naaldjes langs elke steel
   const pos = [], kleur = [], idx = [];
   let v = 0;
   const goud = Math.PI * (3 - Math.sqrt(5));
@@ -7460,7 +7485,7 @@ function maakStruikGeometrie(zaadje){
     );
   };
   for(let vorm = 0; vorm < 2; vorm++){
-    const AANTAL = IS_TOUCH ? 100 : 150;
+    const AANTAL = ZUINIG ? 100 : 150;
     const mesh = new THREE.InstancedMesh(maakStruikGeometrie(vorm * 3.3 + 1.4), struikMat, AANTAL);
     mesh.castShadow = true;
     const d = new THREE.Object3D(), c = new THREE.Color();
@@ -7496,7 +7521,7 @@ function maakStruikGeometrie(zaadje){
 const verrePalmen = [];    // om tegenaan te botsen (en om te hakken)
 let verreStammen = null, verreKronen = null;
 {
-  const AANTAL_VER = IS_TOUCH ? 1000 : 2200;
+  const AANTAL_VER = ZUINIG ? 1000 : 2200;
 
   // ── de stam: een simpele, licht taps toelopende buis ──
   const stamGeo = new THREE.CylinderGeometry(0.19, 0.30, 7.6, 6, 1, false);   // dicht: mét zaagvlakken
@@ -7623,7 +7648,7 @@ tik('stenen+struiken');
 // Eén pol = 6 sprietjes die naar buiten waaieren. Onderaan donker,
 // bovenaan lichtgroen — daardoor lijkt het gras diep in plaats van plat.
 function maakGrasGeometrie(){
-  const SPRIETEN = IS_TOUCH ? 4 : 5;
+  const SPRIETEN = ZUINIG ? 4 : 5;
   const pos = [], kleur = [], idx = [];
   let v = 0, t = 0;
   const beetje = () => { t += 1.37; return (Math.sin(t * 91.7) * 0.5 + 0.5); };
@@ -7670,9 +7695,9 @@ function maakGrasGeometrie(){
 //
 // En ze WUIVEN: er loopt een echte windvlaag door het veld, want de golf
 // hangt af van waar een pluk staat. Dat is wat gras pas echt maakt.
-const GRAS_CEL      = IS_TOUCH ? 0.66 : 0.47;  // afstand tussen twee plukjes
-const GRAS_RASTER   = IS_TOUCH ? 42 : 62;      // aantal vakjes in de breedte
-const GRAS_DICHTBIJ = IS_TOUCH ? 14 : 22;      // binnen deze ring staat élk vakje vol
+const GRAS_CEL      = ZUINIG ? 0.66 : 0.47;  // afstand tussen twee plukjes
+const GRAS_RASTER   = ZUINIG ? 42 : 62;      // aantal vakjes in de breedte
+const GRAS_DICHTBIJ = ZUINIG ? 14 : 22;      // binnen deze ring staat élk vakje vol
 const GRAS_MIN_H    = 1.15;                    // hieronder is het strand → zand
 const GRAS_MAX_H    = 110;                     // hierboven is het kale rots (de vulkaan)
 const GRAS_STEIL    = 1.7;                     // steiler dan dit = rotswand
@@ -7846,7 +7871,7 @@ function maakBloemGeometrie(){
   return g;
 }
 {
-  const PLEKKEN = IS_TOUCH ? 110 : 170, PER_PLEK = 8;
+  const PLEKKEN = ZUINIG ? 110 : 170, PER_PLEK = 8;
   const AANTAL = PLEKKEN * PER_PLEK;
   const hoofdjes = new THREE.InstancedMesh(
     maakBloemGeometrie(),
@@ -8137,7 +8162,7 @@ function rookTextuur(){
 }
 const rookTex = rookTextuur();
 const rook = [];
-const ROOK_AANTAL = VULKAAN_WEG ? 0 : IS_TOUCH ? 36 : 64, ROOK_LEVEN = 55;   // seconden dat een wolkje bestaat
+const ROOK_AANTAL = VULKAAN_WEG ? 0 : ZUINIG ? 36 : 64, ROOK_LEVEN = 55;   // seconden dat een wolkje bestaat
 for(let i = 0; i < ROOK_AANTAL; i++){
   const sp = new THREE.Sprite(new THREE.SpriteMaterial({map: rookTex, transparent: true, depthWrite: false, opacity: 0, color: 0xdedbd6}));
   sp.userData = {leeftijd: (i / ROOK_AANTAL) * ROOK_LEVEN, zij: (Math.random() - 0.5) * 12, zij2: (Math.random() - 0.5) * 12, draai: Math.random() * 6.28};
@@ -9184,7 +9209,7 @@ const UITBARST_INTERVAL = 300, UITBARST_WAARSCHUW = 12, UITBARST_DUUR = 45;
 // zo groot als een huis die over het hele eiland neerkomen (op 20 m ben je niet veilig),
 // gloeiende rotsblokken met een rookstaart, en lavastromen die langs de hellingen naar
 // zee lopen. Sta je in een lavastroom, dan ga je af.
-const UITB_MAX = IS_TOUCH ? 420 : 900;
+const UITB_MAX = ZUINIG ? 420 : 900;
 let uitbarstTimer = 0, uitbarst = null, rommelt = false, rommelGeluid = null;
 let bomTeller = 0, asTeller = 0, zuilTeller = 0, boemTimer = 0, brokTeller = 0, stroomTimer = 0;
 const brokken = [], lavaStromen = [], lavaStroomSegs = [];
@@ -9244,7 +9269,7 @@ function bomKomtNeer(x, grond, z, maat){
   if(d < raak && Math.abs(grond - spelerY) < 12 && !dood) gaDood('☄️ Geraakt door een lavabom!');
 }
 // ── ALLE lavabommen als echte gloeiende 3D-brokken (één InstancedMesh, dus goedkoop) ──
-const BOM_MAX = IS_TOUCH ? 140 : 320;
+const BOM_MAX = ZUINIG ? 140 : 320;
 const bomLijst = [];
 let bomInst = null; const _bomM = new THREE.Matrix4(), _bomQ = new THREE.Quaternion(), _bomE = new THREE.Euler(), _bomS = new THREE.Vector3(), _bomP = new THREE.Vector3();
 function maakBomInst(){
@@ -9358,7 +9383,7 @@ function updateBliksem(dt, kracht){
 // ── asregen: fijne grijze vlokken die om je heen naar beneden dwarrelen ──
 const asRegen = [];
 function updateAsRegen(dt, kracht){
-  const N = IS_TOUCH ? 50 : 110;
+  const N = ZUINIG ? 50 : 110;
   if(kracht > 0.12 && asRegen.length === 0){
     for(let i = 0; i < N; i++){
       const sp = new THREE.Sprite(new THREE.SpriteMaterial({map: rookTex, transparent: true, depthWrite: false, opacity: 0.6, color: 0x6a6460}));
@@ -9570,7 +9595,7 @@ function maakDeeltjesSysteem(N, tex, additief){
   for(let i = N - 1; i >= 0; i--) s.vrij.push(i);
   return s;
 }
-const VUUR_N = IS_TOUCH ? 2200 : 6000, ROOK_N = IS_TOUCH ? 500 : 1400, GLOED_N = IS_TOUCH ? 350 : 900;
+const VUUR_N = ZUINIG ? 2200 : 6000, ROOK_N = ZUINIG ? 500 : 1400, GLOED_N = ZUINIG ? 350 : 900;
 let vuurSys = null, rookSys = null, gloedSys = null;   // gloedwolken hebben een eigen pool, anders verdringt de as-pluim ze
 function deeltjesKlaar(){ if(!vuurSys){ vuurSys = maakDeeltjesSysteem(VUUR_N, vuurTex, true); rookSys = maakDeeltjesSysteem(ROOK_N, rookTex, false); gloedSys = maakDeeltjesSysteem(GLOED_N, rookTex, false); } }
 // een deeltje uitzetten: o = {x,y,z,vx,vy,vz,duur,maat,soort,k0:[r,g,b],k1:[r,g,b]}
@@ -9638,7 +9663,7 @@ let fonteinRest = 0, vonkRest = 0, pluimRest = 0, gloedwolkRest = 0;
 function spuitVuur(dt, kracht){
   deeltjesKlaar();
   const top = kraterTop + 4;
-  fonteinRest += dt * (IS_TOUCH ? 300 : 780) * kracht;
+  fonteinRest += dt * (ZUINIG ? 300 : 780) * kracht;
   while(fonteinRest >= 1){
     fonteinRest -= 1;
     const a = Math.random() * 6.283, r = Math.random() * 11, spreid = Math.random() * 14;
@@ -9648,14 +9673,14 @@ function spuitVuur(dt, kracht){
       duur: 3.2 + Math.random() * 3.5, maat: 11 + Math.random() * 22, soort: 0,
       k0: heet < 0.35 ? K_WIT : (heet < 0.8 ? K_GEEL : K_ORANJE), k1: heet < 0.5 ? K_ROOD : K_DONKER});
   }
-  vonkRest += dt * (IS_TOUCH ? 90 : 260) * kracht;                       // felle vonken, vliegen ver
+  vonkRest += dt * (ZUINIG ? 90 : 260) * kracht;                       // felle vonken, vliegen ver
   while(vonkRest >= 1){
     vonkRest -= 1;
     const a = Math.random() * 6.283, v = 20 + Math.random() * 70;
     zetDeeltje(vuurSys, {x: VULKAAN.x + (Math.random() - 0.5) * 12, y: top + 2, z: VULKAAN.z + (Math.random() - 0.5) * 12,
       vx: Math.cos(a) * v, vy: 80 + Math.random() * 120, vz: Math.sin(a) * v, duur: 2 + Math.random() * 3.5, maat: 1.2 + Math.random() * 2.2, soort: 1, k0: K_WIT, k1: K_ORANJE});
   }
-  pluimRest += dt * (IS_TOUCH ? 18 : 40) * kracht;                       // zwarte as bovenop de fontein
+  pluimRest += dt * (ZUINIG ? 18 : 40) * kracht;                       // zwarte as bovenop de fontein
   while(pluimRest >= 1){
     pluimRest -= 1;
     const a = Math.random() * 6.283, r = Math.random() * 30;
@@ -9671,18 +9696,18 @@ function startKnal(){
   blastTijd = 0; schokgolfR = 0; schokgolfLangs = false;
   const top = kraterTop + 6;
   // vuurbal: 700 grote hete deeltjes alle kanten op (bovenste helft)
-  for(let i = 0; i < (IS_TOUCH ? 260 : 700); i++){
+  for(let i = 0; i < (ZUINIG ? 260 : 700); i++){
     const a = Math.random() * 6.283, hoek = Math.random() * 1.35, v = 45 + Math.random() * 130;
     zetDeeltje(vuurSys, {x: VULKAAN.x + (Math.random() - 0.5) * 20, y: top + Math.random() * 10, z: VULKAAN.z + (Math.random() - 0.5) * 20,
       vx: Math.cos(a) * Math.sin(hoek) * v, vy: Math.cos(hoek) * v + 30, vz: Math.sin(a) * Math.sin(hoek) * v,
       duur: 2.5 + Math.random() * 3, maat: 18 + Math.random() * 30, soort: 0, k0: Math.random() < 0.5 ? K_WIT : K_GEEL, k1: K_DONKER});
   }
-  for(let i = 0; i < (IS_TOUCH ? 200 : 600); i++){                      // vonken-explosie
+  for(let i = 0; i < (ZUINIG ? 200 : 600); i++){                      // vonken-explosie
     const a = Math.random() * 6.283, hoek = Math.random() * 1.5, v = 60 + Math.random() * 160;
     zetDeeltje(vuurSys, {x: VULKAAN.x, y: top + 4, z: VULKAAN.z, vx: Math.cos(a) * Math.sin(hoek) * v, vy: Math.cos(hoek) * v, vz: Math.sin(a) * Math.sin(hoek) * v,
       duur: 2.5 + Math.random() * 3, maat: 1.5 + Math.random() * 3, soort: 1, k0: K_WIT, k1: K_ORANJE});
   }
-  for(let i = 0; i < (IS_TOUCH ? 60 : 160); i++){                       // eerste zwarte wolk
+  for(let i = 0; i < (ZUINIG ? 60 : 160); i++){                       // eerste zwarte wolk
     const a = Math.random() * 6.283, v = 15 + Math.random() * 40;
     zetDeeltje(rookSys, {x: VULKAAN.x, y: top + 20 + Math.random() * 40, z: VULKAAN.z, vx: Math.cos(a) * v, vy: 30 + Math.random() * 50, vz: Math.sin(a) * v,
       duur: 14 + Math.random() * 10, maat: 30 + Math.random() * 40, soort: 2, k0: K_GLOED0, k1: K_AS1});
@@ -9735,7 +9760,7 @@ function spuitGloedwolken(dt, kracht, t){
     for(let i = 0; i < 3; i++) gloedwolkRichting.push(basis + i * 2.094 + (Math.random() - 0.5) * 0.7);
     zeg('🌫️ GLOEDWOLKEN rollen van de berg — WEGWEZEN!');
   }
-  gloedwolkRest += dt * (IS_TOUCH ? 24 : 60);
+  gloedwolkRest += dt * (ZUINIG ? 24 : 60);
   while(gloedwolkRest >= 1){
     gloedwolkRest -= 1;
     const a = gloedwolkRichting[Math.floor(Math.random() * gloedwolkRichting.length)] + (Math.random() - 0.5) * 0.5;
@@ -9800,10 +9825,10 @@ function updateUitbarsting(dt){
   if(boemTimer <= 0 && kracht > 0.3){ boemTimer = 1.5 + Math.random() * 3; geluidBoem(); schok = Math.max(schok, 1.1 * kracht); }
   const top = kraterTop + 3;
   // lavabommen: grote gloeiende brokken die uit de krater schieten
-  bomTeller += dt * (IS_TOUCH ? 9 : 16) * kracht;
+  bomTeller += dt * (ZUINIG ? 9 : 16) * kracht;
   while(bomTeller >= 1){ bomTeller -= 1; schietBom(kracht); }
   // gloeiende rotsblokken (3D) met rookstaart, ongeveer één per seconde
-  brokTeller += dt * (IS_TOUCH ? 0.5 : 0.9) * kracht;
+  brokTeller += dt * (ZUINIG ? 0.5 : 0.9) * kracht;
   while(brokTeller >= 1 && brokken.length < 14){ brokTeller -= 1; schietBrok(kracht); }
   // 💥 v3: de vuurfontein (GPU-deeltjes) + vonkenregen + as-pluim, en vanaf 5 s de gloedwolken
   spuitVuur(dt, kracht);
@@ -9816,8 +9841,8 @@ function updateUitbarsting(dt){
   }
   // (de oude dunne lichtkegel is weg — Brian 7 sep: "een domme lijn"; de fontein hierboven is het vuur)
   // dikke zwarte aswolken
-  asTeller += dt * (IS_TOUCH ? 3 : 5.5) * kracht;
-  while(asTeller >= 1 && asWolken.length < (IS_TOUCH ? 140 : 260)){
+  asTeller += dt * (ZUINIG ? 3 : 5.5) * kracht;
+  while(asTeller >= 1 && asWolken.length < (ZUINIG ? 140 : 260)){
     asTeller -= 1;
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({map: rookTex, transparent: true, depthWrite: false, opacity: 0.85, color: 0xff6a1e}));
     sp.position.set(VULKAAN.x + (Math.random() - 0.5) * 30, top + Math.random() * 10, VULKAAN.z + (Math.random() - 0.5) * 30);
@@ -10742,7 +10767,7 @@ function kFbm3(x, y, z){ let a = 0.5, fr = 1, r = 0; for(let i = 0; i < 4; i++){
 // kaart (groeven mat, ruggen nat-glanzend). 512×512, naadloos herhaalbaar.
 function krakenHuidKaarten(){
   if(_krakenTex) return;
-  const N = IS_TOUCH ? 512 : 1024, P = 6;
+  const N = ZUINIG ? 512 : 1024, P = 6;
   const H = new Float32Array(N * N);
   let zaad = 4242; const rnd = () => { zaad = (zaad * 1664525 + 1013904223) >>> 0; return zaad / 4294967296; };
   for(let y = 0; y < N; y++) for(let x = 0; x < N; x++){
@@ -10966,7 +10991,7 @@ function maakTentakel(aantal, lenBegin, lenEind, dikBegin, dikEind, mat, napDich
     if(ouder) ouder.add(b); botten.push(b); stukken.push(b); ouder = b;
   }
   // de huid: taps toelopende cilinder, veel ringen zodat hij mooi buigt
-  const radiaal = IS_TOUCH ? 12 : 22, ringen = aantal * 6;
+  const radiaal = ZUINIG ? 12 : 22, ringen = aantal * 6;
   const geo = new THREE.CylinderGeometry(Math.max(0.08, dikEind * 0.25), dikBegin, L, radiaal, ringen, false);
   geo.translate(0, L / 2, 0);
   // profiel: iets dikker vlak boven de basis, dan mooi taps; de punt krult
@@ -10999,10 +11024,10 @@ function maakTentakel(aantal, lenBegin, lenEind, dikBegin, dikEind, mat, napDich
   geo.setAttribute('skinWeight', new THREE.BufferAttribute(skinW, 4));
   // zuignappen: twee rijen aan de onderkant, kleiner naar de punt — samengevoegd in dezelfde mesh
   const napGeos = [];
-  const napRadiaal = IS_TOUCH ? 8 : 14;                       // v7: rond, geen zeskantige moeren meer
+  const napRadiaal = ZUINIG ? 8 : 14;                       // v7: rond, geen zeskantige moeren meer
   let yy = 0;
   for(let j = 0; j < aantal - 1; j++){
-    const perStuk = Math.max(1, Math.round((IS_TOUCH ? 2 : 4) * napDicht));   // v7: dubbel zoveel nappen per stuk (baard: minder)
+    const perStuk = Math.max(1, Math.round((ZUINIG ? 2 : 4) * napDicht));   // v7: dubbel zoveel nappen per stuk (baard: minder)
     for(let k = 0; k < perStuk; k++){
       for(const zijde of [-1, 1]){
         // v7: ZIGZAG — de twee rijen staan een halve stap verschoven, zoals bij een echte octopus
@@ -11042,7 +11067,7 @@ function maakTentakel(aantal, lenBegin, lenEind, dikBegin, dikEind, mat, napDich
   }
   const alles = voegSamen([geo, ...napGeos]);
   const mesh = new THREE.SkinnedMesh(alles, mat);
-  mesh.castShadow = !IS_TOUCH; mesh.frustumCulled = false;
+  mesh.castShadow = !ZUINIG; mesh.frustumCulled = false;
   mesh.add(botten[0]);
   mesh.bind(new THREE.Skeleton(botten));
   basis.add(mesh);
@@ -11126,7 +11151,7 @@ function maakZeepokken(g, kopGeo, K){
   const posK = kopGeo.attributes.position, n = posK.count;
   const pos = {getX: i => posK.getX(i), getY: i => posK.getY(i) * cK + posK.getZ(i) * sK, getZ: i => -posK.getY(i) * sK + posK.getZ(i) * cK};   // terug-gekanteld
   const groep = new THREE.Group();
-  const clusters = IS_TOUCH ? 5 : 9;
+  const clusters = ZUINIG ? 5 : 9;
   for(let c = 0; c < clusters; c++){
     const hoekC = Math.random() * 6.283, yC = 8 + Math.random() * 30;
     const aantal = 9 + Math.floor(Math.random() * 12);
@@ -11197,8 +11222,8 @@ function startKraken(){
   // v7: het profiel had maar 12 punten → platte vlakken in de lengte. Nu een gladde kromme (Catmull-Rom)
   // door die punten, bemonsterd op 72 punten, en meer segmenten rondom → een echt ronde, vlezige zak.
   { const kromme = new THREE.CatmullRomCurve3(prof.map(([r, y]) => new THREE.Vector3(r, y, 0)), false, 'centripetal');
-    for(const p of kromme.getPoints(IS_TOUCH ? 40 : 72)) profiel.push(new THREE.Vector2(Math.max(0.001, p.x), p.y)); }
-  const kopGeo = new THREE.LatheGeometry(profiel, IS_TOUCH ? 48 : 112);
+    for(const p of kromme.getPoints(ZUINIG ? 40 : 72)) profiel.push(new THREE.Vector2(Math.max(0.001, p.x), p.y)); }
+  const kopGeo = new THREE.LatheGeometry(profiel, ZUINIG ? 48 : 112);
   const KOP_KANTEL = -0.45;                                   // radialen naar achteren
   const kantel = (x, y, z) => new THREE.Vector3(x, y * Math.cos(KOP_KANTEL) - z * Math.sin(KOP_KANTEL), y * Math.sin(KOP_KANTEL) + z * Math.cos(KOP_KANTEL));
   const OOG_PRE = [6.3, 7.2, 8.6];                            // het oog vóór de kanteling: laag op de voorkant, bij de armen
@@ -11239,9 +11264,9 @@ function startKraken(){
     { const nrm = kopGeo.attributes.normal, nP = profiel.length, segs = nrm.count / nP - 1;
       for(let j = 0; j < nP; j++){ const a = j, b = segs * nP + j; const nx = nrm.getX(a) + nrm.getX(b), ny = nrm.getY(a) + nrm.getY(b), nz = nrm.getZ(a) + nrm.getZ(b), l = Math.hypot(nx, ny, nz) || 1; nrm.setXYZ(a, nx / l, ny / l, nz / l); nrm.setXYZ(b, nx / l, ny / l, nz / l); } }
   }
-  const kop = new THREE.Mesh(kopGeo, huid); kop.position.y = 2; kop.frustumCulled = false; kop.castShadow = !IS_TOUCH; g.add(kop);
+  const kop = new THREE.Mesh(kopGeo, huid); kop.position.y = 2; kop.frustumCulled = false; kop.castShadow = !ZUINIG; g.add(kop);
   // het vlies (de 'rok') tussen de armen: verbergt de aanhechting en maakt hem massief
-  const rokGeo = new THREE.LatheGeometry([new THREE.Vector2(3, 0.9), new THREE.Vector2(8.5, 0.5), new THREE.Vector2(11.5, -0.8), new THREE.Vector2(13.5, -3.5)], IS_TOUCH ? 24 : 40);
+  const rokGeo = new THREE.LatheGeometry([new THREE.Vector2(3, 0.9), new THREE.Vector2(8.5, 0.5), new THREE.Vector2(11.5, -0.8), new THREE.Vector2(13.5, -3.5)], ZUINIG ? 24 : 40);
   { const pos = rokGeo.attributes.position, n = pos.count, kl = new Float32Array(n * 3); for(let i = 0; i < n; i++){ const y = pos.getY(i); zetKleur(kl, i, _kD.clone().lerp(_kA, 0.5).lerp(_kB, Math.max(0, -y / 4) * 0.6)); } rokGeo.computeVertexNormals(); rokGeo.setAttribute('color', new THREE.BufferAttribute(kl, 3)); }
   const rokMat = krakenHuidMat(false); rokMat.side = THREE.DoubleSide;
   const rok = new THREE.Mesh(rokGeo, rokMat);
@@ -11366,7 +11391,7 @@ function krakenExtraMaak(g, plek){
   k.spot = new THREE.SpotLight(0xdfe9ff, 0, 0, 0.42, 0.7, 1); k.spot.position.set(plek.x, 70 * KRAKEN_SCHAAL, plek.z); k.spot.target = g; scene.add(k.spot);
   k.zeeLicht = new THREE.PointLight(0x4fa3c8, 0, 60 * KRAKEN_SCHAAL, 1.4); k.zeeLicht.position.set(plek.x, 1.5, plek.z); scene.add(k.zeeLicht);   // v5: blauw licht van het water op de onderkant
   k.nevel = [];
-  const N = IS_TOUCH ? 12 : 26;
+  const N = ZUINIG ? 12 : 26;
   for(let i = 0; i < N; i++){
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({map: rookTex, transparent: true, depthWrite: false, opacity: 0, color: 0xd9e4ea}));
     const a = Math.random() * 6.283, r = (9 + Math.random() * 14) * KRAKEN_SCHAAL;
@@ -11418,7 +11443,7 @@ function krakenExtraUpdate(k, dt, t, opk){
         if(boven !== st[j]){
           st[j] = boven;
           if(hoogteOp(_botW.x, _botW.z) < -1){
-            spetter(_botW.x, _botW.z, IS_TOUCH ? 8 : 16, 1.2 + KRAKEN_SCHAAL * 0.12);
+            spetter(_botW.x, _botW.z, ZUINIG ? 8 : 16, 1.2 + KRAKEN_SCHAAL * 0.12);
             // v6: een schuimplek die op het water blijft liggen en langzaam oplost
             if(k.schuimVlekken.length < 40){
               const vlek = new THREE.Mesh(new THREE.CircleGeometry(1, 20), new THREE.MeshBasicMaterial({map: rookTex, color: 0xf2f8fb, transparent: true, opacity: 0.85, depthWrite: false}));
@@ -11562,7 +11587,7 @@ function updateMep(arm, dt, t){
     if(u >= 1 && !m.geraakt){
       m.geraakt = true; m.fase = 'rust'; m.t = 0;
       const T = m.doel;
-      if(hoogteOp(T.x, T.z) < 0.2){ spetter(T.x, T.z, 70, 2.6); geluidPlons(1.0); maakGolf(T.x, T.z, 12, 40, 26); } else { zandwolk(T.x, T.z, T.y, IS_TOUCH ? 22 : 40); geluidBoem(); }
+      if(hoogteOp(T.x, T.z) < 0.2){ spetter(T.x, T.z, 70, 2.6); geluidPlons(1.0); maakGolf(T.x, T.z, 12, 40, 26); } else { zandwolk(T.x, T.z, T.y, ZUINIG ? 22 : 40); geluidBoem(); }
       schok = Math.max(schok, 2.4);
       const d = Math.hypot(T.x - camera.position.x, T.z - camera.position.z);
       if(d < MEP_RAAK && !dood) gaDood('🐙 Geplet door een tentakel van de Kraken!');
@@ -11664,7 +11689,7 @@ function updateKraken(dt, t){
     if(k.brulTimer <= 0){ k.brulTimer = 12 + Math.random() * 10; geluidBrul(); schok = Math.max(schok, 0.7); k.brult = 1.2; }
     // druppels die van de armen vallen
     if(Math.random() < dt * 3){ const arm = k.armen[Math.floor(Math.random() * k.armen.length)]; const p = armPunt(arm); if(p.y > 2) spetter(p.x, p.z, 2, 0.35 * Math.sqrt(KRAKEN_SCHAAL / 8)); }
-    if(k.t >= KRAKEN_DUUR){ k.fase = 'zakken'; k.t = 0; zeg('🌊 de Kraken duikt weer onder…'); spetter(k.plek.x, k.plek.z, 60, 1.3 + KRAKEN_SCHAAL * 0.3); maakGolf(k.plek.x, k.plek.z, 18, 46, 40); inktwolk(k.plek.x, k.plek.z, IS_TOUCH ? 16 : 30); }
+    if(k.t >= KRAKEN_DUUR){ k.fase = 'zakken'; k.t = 0; zeg('🌊 de Kraken duikt weer onder…'); spetter(k.plek.x, k.plek.z, 60, 1.3 + KRAKEN_SCHAAL * 0.3); maakGolf(k.plek.x, k.plek.z, 18, 46, 40); inktwolk(k.plek.x, k.plek.z, ZUINIG ? 16 : 30); }
   } else if(k.fase === 'zakken'){
     const u = Math.min(1, k.t / 7); g.position.y = -50 * KRAKEN_SCHAAL * u * u;
     opk = 1 - u;
@@ -12278,7 +12303,7 @@ function slaBliksem(){
 // ── stormwolken: laaghangende donkere wolken die met de wind over je heen trekken ──
 const stormWolken = [];
 function updateStormWolken(dt){
-  const N = IS_TOUCH ? 22 : 46;
+  const N = ZUINIG ? 22 : 46;
   if(onweerKracht > 0.04 && stormWolken.length === 0){
     for(let i = 0; i < N; i++){
       const sp = new THREE.Sprite(new THREE.SpriteMaterial({map: rookTex, transparent: true, depthWrite: false, opacity: 0, color: 0x262a33, fog: false}));
@@ -12300,7 +12325,7 @@ function updateStormWolken(dt){
 // ── regenspetters op de grond en op het water ──
 const regenSpatten = []; let spatTeller = 0;
 function updateRegenSpatten(dt){
-  if(onweerKracht > 0.3 && !IS_TOUCH){
+  if(onweerKracht > 0.3 && !ZUINIG){
     spatTeller += dt * 70 * onweerKracht;
     while(spatTeller >= 1 && regenSpatten.length < 90){
       spatTeller -= 1;
@@ -12365,7 +12390,7 @@ function updateRegenboog(dt){
 //   • WINDVLAGEN: de regen en het regengeluid zwellen aan en af met de vlagen.
 // ══════════════════════════════════════════════════════════════════
 let regenGPU = null, regenVlaag = 0, lensCanvas = null, lensCtx = null; const lensDruppels = [];
-const REGEN_N = IS_TOUCH ? 3000 : 9000, REGEN_H = 42, REGEN_B = 80;
+const REGEN_N = ZUINIG ? 3000 : 9000, REGEN_H = 42, REGEN_B = 80;
 function maakRegenGPU(){
   if(regenGPU) return;
   const basis = new Float32Array(REGEN_N * 2 * 3), vaart = new Float32Array(REGEN_N * 2), eind = new Float32Array(REGEN_N * 2), lengte = new Float32Array(REGEN_N * 2);
@@ -12432,7 +12457,7 @@ function updateLensDruppels(dt){
   if(lensCanvas.width !== W || lensCanvas.height !== Hh){ lensCanvas.width = W; lensCanvas.height = Hh; }
   const g = lensCtx; g.clearRect(0, 0, W, Hh);
   // nieuwe druppels slaan aan (meer bij harde regen), niet onder water
-  if(onweerKracht > 0.2 && !(typeof zwemt !== 'undefined' && zwemt) && lensDruppels.length < (IS_TOUCH ? 28 : 55) && Math.random() < dt * 14 * onweerKracht * (0.5 + regenVlaag)){
+  if(onweerKracht > 0.2 && !(typeof zwemt !== 'undefined' && zwemt) && lensDruppels.length < (ZUINIG ? 28 : 55) && Math.random() < dt * 14 * onweerKracht * (0.5 + regenVlaag)){
     lensDruppels.push({x: Math.random() * W, y: Math.random() * Hh * 0.9, r: 3 + Math.random() * 9, t: 0, duur: 2.5 + Math.random() * 5, vy: 0, wieb: Math.random() * 6.283, loopt: Math.random() < 0.45});
   }
   for(let i = lensDruppels.length - 1; i >= 0; i--){
@@ -12516,7 +12541,7 @@ function wolkPluisTextuur(){
   return new THREE.CanvasTexture(c);
 }
 const stapelWolken = []; let wolkTex = null, wolkLaag = null, wolkTijd = 0;
-const WOLK_VELD = 3800, WOLK_N = IS_TOUCH ? 10 : 22;
+const WOLK_VELD = 3800, WOLK_N = ZUINIG ? 10 : 22;
 function maakStapelWolken(){
   if(stapelWolken.length) return;
   wolkTex = wolkPluisTextuur();
@@ -12550,7 +12575,7 @@ function maakWolkLaag(){
       float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float ruis(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
         return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
-      float fbm(vec2 p){ float s = 0.0, a = 0.5; for(int o = 0; o < ${IS_TOUCH ? 4 : 6}; o++){ s += a * ruis(p); p = p * 2.03 + vec2(17.3, 9.1); a *= 0.5; } return s; }
+      float fbm(vec2 p){ float s = 0.0, a = 0.5; for(int o = 0; o < ${ZUINIG ? 4 : 6}; o++){ s += a * ruis(p); p = p * 2.03 + vec2(17.3, 9.1); a *= 0.5; } return s; }
       void main(){
         vec2 p = vW.xz * 0.0011 + vec2(tijd * 0.006, tijd * 0.0025);
         float n = fbm(p) + 0.35 * fbm(p * 3.1 - tijd * 0.004);
@@ -12646,7 +12671,7 @@ scene.add(SPELER.groep);
     // ── het pantser: echte platen, uit de vorm van het lijf gesneden ──
     const plaatMat = new THREE.MeshPhysicalMaterial({vertexColors: true, roughness: 0.5, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.1, envMap: env, envMapIntensity: 0.3, skinning: true});
     const gloedMat = new THREE.MeshBasicMaterial({color: 0x2f7dff, skinning: true});
-    const P = bouwPantser(lijf, {plaatMat, gloedMat, licht: IS_TOUCH});
+    const P = bouwPantser(lijf, {plaatMat, gloedMat, licht: ZUINIG});
     if(P.platen) lijf.parent.add(P.platen);
     if(P.gloed){ P.gloed.castShadow = false; lijf.parent.add(P.gloed); }
     // ── de opgenomen bewegingen omzetten naar het skelet van de jongen ──
