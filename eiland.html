@@ -226,7 +226,10 @@
 <script>
 // 🩺 (Brian 3 dec 2026, Xbox) Gaat er bij het bouwen iets mis, dan staat dat op het startscherm in plaats van dat de knop niets doet.
 window.__laadStart = Date.now(); window.__laadKlaar = false;
-addEventListener('error', function(e){ if(window.__laadKlaar) return; var r = document.getElementById('laadRegel'); var wat = e.message || ('een bestand laadde niet: ' + ((e.target && (e.target.src || e.target.href)) || '?')); window.__laadFouten = (window.__laadFouten || []).concat(wat + (e.lineno ? ' (regel ' + e.lineno + ')' : '')); if(r){ r.style.color = '#ffd9a0'; r.textContent = '⚠️ Melding: ' + window.__laadFouten.slice(-2).join(' | ') + ' — het bouwen gaat misschien gewoon door. Wacht 2 minuten (het beeld staat dan stil) en maak dan een foto voor Claude.'; } }, true);
+// kruimelspoor: hoe ver kwam het bouwen de VORIGE keer? (tijdens het bouwen kan het scherm niets laten zien, daarna wel)
+try { window.__laadVorig = localStorage.getItem('eiland-laad'); localStorage.setItem('eiland-laad', 'begin (scripts nog niet geladen)'); } catch(e){}
+(function(){ var r = document.getElementById('laadRegel'); if(r && window.__laadVorig && window.__laadVorig.indexOf('eerste beeldje') < 0) r.textContent += ' · Vorige keer kwam het bouwen tot: ' + window.__laadVorig; })();
+addEventListener('error', function(e){ if(window.__laadKlaar) return; var r = document.getElementById('laadRegel'); var wat = (e.message ? e.message + (e.filename ? ' in ' + String(e.filename).split('/').pop().split('?')[0] : ' [bestand onbekend]') : '') || ('een bestand laadde niet: ' + ((e.target && (e.target.src || e.target.href)) || '?')); window.__laadFouten = (window.__laadFouten || []).concat(wat + (e.lineno ? ' (regel ' + e.lineno + ')' : '')); if(r){ r.style.color = '#ffd9a0'; r.textContent = '⚠️ Melding: ' + window.__laadFouten.slice(-2).join(' | ') + ' — het bouwen gaat misschien gewoon door. Wacht 2 minuten (het beeld staat dan stil) en maak dan een foto voor Claude.'; } }, true);
 </script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js" crossorigin="anonymous"></script>
@@ -247,7 +250,8 @@ const IS_XBOX = /Xbox/i.test(navigator.userAgent);
 const ZUINIG = IS_TOUCH || IS_XBOX || /[?&]licht=1/.test(location.search);
 // ⏱ laadtijd-meting (blijft staan: handig als het spel traag laadt — kijk in de console)
 const _tik0 = performance.now(); let _tikVorig = _tik0;
-function tik(naam){ const nu = performance.now(); console.log('⏱ ' + naam + ': ' + Math.round(nu - _tikVorig) + ' ms (totaal ' + Math.round(nu - _tik0) + ')'); _tikVorig = nu; }
+function tik(naam){ const nu = performance.now(); try { localStorage.setItem('eiland-laad', naam + ' (na ' + Math.round((Date.now() - window.__laadStart) / 1000) + ' s)'); } catch(e){} console.log('⏱ ' + naam + ': ' + Math.round(nu - _tikVorig) + ' ms (totaal ' + Math.round(nu - _tik0) + ')'); _tikVorig = nu; }
+tik('scripts geladen, het bouwen begint');
 
 // ── de wereld-instellingen ──
 // 🏝️ GROOT EILAND (Brian, 5 sep: "maak het eiland 100× groter")
