@@ -167,7 +167,7 @@
      🏊 in het water kun je zwemmen — maar niet te ver!</p>
   <p style="font-size:10px;opacity:0.6">🗽 Vrijheidsbeeld: 3D-scan door Scan the World / Cool3DModel (CC BY) · mensen: Microsoft Rocketbox (MIT)</p>
   <button class="knop" id="startKnop" style="opacity:0.55">⏳ HET EILAND WORDT GEBOUWD…</button>
-  <p id="laadRegel" style="font-size:14px;font-weight:700;margin-top:12px">Even wachten: het eiland wordt gebouwd. Op een Xbox of een oude telefoon kan dat wel een minuut duren.</p>
+  <p id="laadRegel" style="font-size:14px;font-weight:700;margin-top:12px">Even wachten: het eiland wordt gebouwd. Op een Xbox kan dat 2 minuten duren; het beeld staat dan stil.</p>
 </div>
 
 <a id="thuis" href="index.html">← deluxeedition.nl</a>
@@ -226,11 +226,11 @@
 <script>
 // 🩺 (Brian 3 dec 2026, Xbox) Gaat er bij het bouwen iets mis, dan staat dat op het startscherm in plaats van dat de knop niets doet.
 window.__laadStart = Date.now(); window.__laadKlaar = false;
-addEventListener('error', function(e){ if(window.__laadKlaar) return; var r = document.getElementById('laadRegel'); if(r){ r.style.color = '#ffb0b0'; r.textContent = '❌ Het bouwen ging mis: ' + (e.message || 'een bestand laadde niet') + (e.lineno ? ' (regel ' + e.lineno + ')' : '') + ' — maak hier een foto van voor Claude.'; } }, true);
+addEventListener('error', function(e){ if(window.__laadKlaar) return; var r = document.getElementById('laadRegel'); var wat = e.message || ('een bestand laadde niet: ' + ((e.target && (e.target.src || e.target.href)) || '?')); window.__laadFouten = (window.__laadFouten || []).concat(wat + (e.lineno ? ' (regel ' + e.lineno + ')' : '')); if(r){ r.style.color = '#ffd9a0'; r.textContent = '⚠️ Melding: ' + window.__laadFouten.slice(-2).join(' | ') + ' — het bouwen gaat misschien gewoon door. Wacht 2 minuten (het beeld staat dan stil) en maak dan een foto voor Claude.'; } }, true);
 </script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/SkeletonUtils.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/SkeletonUtils.js" crossorigin="anonymous"></script>
 <script src="speler/pantser.js"></script>
 <script src="spel-basis.js"></script>
 <script>
@@ -13165,7 +13165,7 @@ tik('rest (klaar)');
 window.__laadKlaar = true;
 { const k = document.getElementById('startKnop'), r = document.getElementById('laadRegel'), sec = Math.round((Date.now() - window.__laadStart) / 1000);
   k.textContent = '▶ STAP OP HET EILAND'; k.style.opacity = '1';
-  r.textContent = '✅ Het eiland is klaar (gebouwd in ' + sec + ' s). Klik op de knop' + (IS_TOUCH ? '.' : ' of druk op A op je controller.');
+  r.style.color = ''; r.textContent = '✅ Het eiland is klaar (gebouwd in ' + sec + ' s). Klik op de knop' + (IS_TOUCH ? '.' : ' of druk op A op je controller.') + (window.__laadFouten ? ' · melding: ' + window.__laadFouten.slice(-2).join(' | ') : '');
   meld('gebouwd in ' + sec + ' s'); }
 requestAnimationFrame(loop);
 </script>
