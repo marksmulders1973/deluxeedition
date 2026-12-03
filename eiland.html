@@ -163,6 +163,7 @@
      Heb je ze allemaal? Dan gaat de <b>schatkist 🏆</b> open!</p>
   <p style="font-size:13px">💻 WASD = lopen · Shift = rennen · spatie = springen · muis = kijken<br>
      📱 rondje links = lopen · vegen rechts = kijken · groene knop = springen<br>
+     🎮 controller: linkerstick = lopen · rechterstick = kijken · A = springen · RT = slaan (druk op A om te beginnen)<br>
      🏊 in het water kun je zwemmen — maar niet te ver!</p>
   <p style="font-size:10px;opacity:0.6">🗽 Vrijheidsbeeld: 3D-scan door Scan the World / Cool3DModel (CC BY) · mensen: Microsoft Rocketbox (MIT)</p>
   <button class="knop">▶ STAP OP HET EILAND</button>
@@ -9981,6 +9982,121 @@ document.getElementById('slaKnop').addEventListener('mousedown', e => { e.stopPr
 document.getElementById('craftKnop').addEventListener('touchstart', e => { e.stopPropagation(); e.preventDefault(); toggleCrafter(); }, {passive:false});
 
 // ══════════════════════════════════════════════════════════════════
+// 10b. 🎮 CONTROLLER (Brian 3 dec 2026: "ik wil op de xbox met controller spelen, net als Fortnite en GTA")
+// Werkt met een Xbox-controller in Edge op de Xbox (houd daar de ☰-knop even ingedrukt: dan gaat de
+// controller naar het spel in plaats van naar het pijltje) en ook op de pc.
+//   linkerstick = lopen · linkerstick indrukken = rennen · rechterstick = kijken · A = springen
+//   RT = slaan / schieten / muur neerzetten · Y = vuist ↔ pistool · X = lift of pickaxe · LB = Crafter
+//   B = terug / menu dicht (bij vliegen: dalen) · ☰ = LOAD OUT (pauze) · ⧉ = jezelf zien
+// In een menu (lift, Crafter): kruisje of linkerstick = kiezen, A = oké, B = dicht.
+// ══════════════════════════════════════════════════════════════════
+const padVec = {x: 0, y: 0};
+const PAD = {vorig: [], gezien: false, tijd: 0, sprint: false, keuze: 0, stickWacht: 0, vast: {}};
+try { navigator.gamepadInputEmulation = 'gamepad'; } catch(e){}
+const padUitleg = document.createElement('div');
+padUitleg.style.cssText = 'position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:45;display:none;pointer-events:none;background:rgba(8,12,18,0.78);color:#fff;border:1px solid rgba(255,255,255,0.25);border-radius:14px;padding:10px 16px;font:600 14px system-ui,sans-serif;line-height:1.6;text-align:center;max-width:94vw';
+padUitleg.innerHTML = '🎮 <b>linkerstick</b> lopen (indrukken = rennen) · <b>rechterstick</b> kijken · <b>A</b> springen · <b>RT</b> slaan / schieten<br><b>Y</b> vuist ↔ pistool · <b>X</b> lift / pickaxe · <b>LB</b> Crafter · <b>B</b> terug · <b>☰</b> LOAD OUT · <b>⧉</b> jezelf zien';
+document.body.appendChild(padUitleg);
+let padUitlegTot = 0;
+function padToets(code, aan){                       // de controller 'drukt' een toets in, en laat alleen los wat hij zelf indrukte
+  if(aan){ if(!PAD.vast[code]){ PAD.vast[code] = true; toets[code] = true; } }
+  else if(PAD.vast[code]){ PAD.vast[code] = false; toets[code] = false; }
+}
+function padMenuKnoppen(){                          // welke knoppen kun je nu met het kruisje kiezen?
+  let bak = null;
+  if(typeof liftOpen !== 'undefined' && liftOpen) bak = liftPaneel.querySelector('#liftKnoppen');
+  else if(typeof crafterOpen !== 'undefined' && crafterOpen) bak = document.getElementById('crafter');
+  if(!bak) return null;
+  return [...bak.querySelectorAll('button')].filter(b => b.offsetParent !== null && !b.disabled);
+}
+function padMenuDicht(){
+  if(typeof liftOpen !== 'undefined' && liftOpen){ sluitLift(); return true; }
+  if(typeof crafterOpen !== 'undefined' && crafterOpen){ toggleCrafter(false); return true; }
+  const shop = document.getElementById('shopScherm'); if(shop && shop.style.display === 'block'){ shop.style.display = 'none'; return true; }
+  if(typeof apOpenStaat !== 'undefined' && apOpenStaat){ apSluit(); return true; }
+  if(typeof plaatsMuur !== 'undefined' && plaatsMuur){ annuleerPlaatsen(); return true; }
+  return false;
+}
+function updatePad(){
+  let gp = null;
+  try { const lijst = navigator.getGamepads ? navigator.getGamepads() : []; for(const g of lijst) if(g && g.connected && g.buttons && g.buttons.length >= 10 && g.axes && g.axes.length >= 4){ gp = g; break; } } catch(e){}
+  if(!gp){
+    if(PAD.gezien){ PAD.gezien = false; padVec.x = 0; padVec.y = 0; PAD.sprint = false; for(const c in PAD.vast) padToets(c, false); padUitleg.style.display = 'none'; }
+    return;
+  }
+  const nu = performance.now() / 1000, dt = Math.min(0.05, (nu - PAD.tijd) || 0.016); PAD.tijd = nu;
+  const knop = i => !!(gp.buttons[i] && (gp.buttons[i].pressed || gp.buttons[i].value > 0.5));
+  const nuIn = []; for(let i = 0; i < 17; i++) nuIn[i] = knop(i);
+  const net = i => nuIn[i] && !PAD.vorig[i];        // net ingedrukt (niet: ingedrukt gehouden)
+  const dodeZone = v => Math.abs(v) < 0.18 ? 0 : (v - Math.sign(v) * 0.18) / 0.82;
+  const lx = dodeZone(gp.axes[0] || 0), ly = dodeZone(gp.axes[1] || 0), rx = dodeZone(gp.axes[2] || 0), ry = dodeZone(gp.axes[3] || 0);
+  if(!PAD.gezien){
+    PAD.gezien = true; PAD.vorig = nuIn;            // (de knop waarmee je hem aanzet telt niet meteen als een klik)
+    if(gestart) zeg('🎮 Controller aan!');
+    padUitleg.style.display = 'block'; padUitlegTot = nu + 12;
+    return;
+  }
+  if(padUitlegTot && nu > padUitlegTot && !gepauzeerd){ padUitleg.style.display = 'none'; padUitlegTot = 0; }
+  const klaar = () => { PAD.vorig = nuIn; };
+  const stil = () => { padVec.x = 0; padVec.y = 0; PAD.sprint = false; for(const c in PAD.vast) padToets(c, false); };
+
+  // ── het startscherm: A of ☰ = beginnen ──
+  if(!gestart){ stil(); if(net(0) || net(9)) document.querySelector('#start .knop').click(); klaar(); return; }
+
+  // ── ☰ = LOAD OUT (pauze). In het rondje: X = vuist, Y = pistool, A / B / ☰ = verder spelen ──
+  if(net(9)){ padMenuDicht(); zetPauze(!gepauzeerd); padUitleg.style.display = gepauzeerd ? 'block' : 'none'; padUitlegTot = 0; stil(); klaar(); return; }
+  if(gepauzeerd){
+    stil();
+    if(net(2)) document.getElementById('loadVuist').click();
+    else if(net(3)) document.getElementById('loadPistool').click();
+    else if(net(0) || net(1)) zetPauze(false);
+    if(!gepauzeerd) padUitleg.style.display = 'none';
+    klaar(); return;
+  }
+
+  // ── een menu open (lift, Crafter): kiezen met het kruisje of de linkerstick ──
+  const knoppen = padMenuKnoppen();
+  if(knoppen){
+    stil();
+    if(knoppen.length){
+      PAD.keuze = Math.max(0, Math.min(knoppen.length - 1, PAD.keuze));
+      const kolommen = Math.max(1, knoppen.filter(b => b.offsetTop === knoppen[0].offsetTop).length);
+      PAD.stickWacht -= dt;
+      let dx = (net(15) ? 1 : 0) - (net(14) ? 1 : 0), dy = (net(13) ? 1 : 0) - (net(12) ? 1 : 0);
+      if(!dx && !dy && PAD.stickWacht <= 0 && (Math.abs(lx) > 0.6 || Math.abs(ly) > 0.6)){ if(Math.abs(lx) > Math.abs(ly)) dx = Math.sign(lx); else dy = Math.sign(ly); PAD.stickWacht = 0.22; }
+      if(dx || dy) PAD.keuze = Math.max(0, Math.min(knoppen.length - 1, PAD.keuze + dx + dy * kolommen));
+      knoppen.forEach((b, i) => { b.style.outline = i === PAD.keuze ? '4px solid #3df2ff' : ''; b.style.outlineOffset = '2px'; });
+      if(dx || dy) try { knoppen[PAD.keuze].scrollIntoView({block: 'nearest'}); } catch(e){}
+      if(net(0)){ const b = knoppen[PAD.keuze]; b.style.outline = ''; b.click(); }
+    }
+    if(net(1) || net(4)) padMenuDicht();
+    klaar(); return;
+  }
+  PAD.keuze = 0;
+  if(net(1) && padMenuDicht()){ klaar(); return; }  // B: shop of admin-paneel dicht, of de muur in je hand weg
+
+  // ── gewoon spelen ──
+  padVec.x = lx; padVec.y = ly;
+  const kijk = v => v * (0.35 + 0.65 * Math.abs(v));           // een klein tikje = rustig mikken, vol = snel draaien
+  yaw -= kijk(rx) * 3.1 * dt;
+  pitch = Math.max(-1.4, Math.min(1.4, pitch - kijk(ry) * 2.1 * dt));
+  if(net(10)) PAD.sprint = !PAD.sprint;                        // linkerstick indrukken = rennen aan / uit
+  if(Math.hypot(lx, ly) < 0.3) PAD.sprint = false;             // sta je stil, dan is het rennen voorbij
+  padToets('ShiftLeft', PAD.sprint);
+  padToets('Space', nuIn[0]);                                  // A = springen (bij vliegen: stijgen)
+  padToets('KeyC', nuIn[1]);                                   // B = dalen bij vliegen
+  if(net(7) || net(5)) slaMetVuist();                          // RT (of RB) = slaan / schieten / muur neerzetten
+  if(net(3)){ kiesWapen(wapen === 'pistool' ? 'vuist' : 'pistool'); zeg(wapen === 'pistool' ? '🔫 Pistool — RT = schieten' : '👊 Vuist — RT = slaan'); }
+  if(net(2)){                                                  // X = de lift, anders je pickaxe
+    if(typeof inLiftZone !== 'undefined' && inLiftZone && !liftOpen) openLift();
+    else if(typeof pickaxeBezit !== 'undefined' && pickaxeBezit){ zetPickaxe(!pickaxeVast); zeg(pickaxeVast ? '⛏️ Pickaxe in je hand' : '👊 Pickaxe weggelegd'); }
+  }
+  if(net(4)) toggleCrafter();                                  // LB = Crafter
+  if(net(8)) wisselPerspectief();                              // ⧉ = jezelf zien / door je eigen ogen
+  klaar();
+}
+
+// ══════════════════════════════════════════════════════════════════
 // 11. LOPEN, SPRINGEN EN ZWEMMEN
 // ══════════════════════════════════════════════════════════════════
 tik('meeuwen+krabben');
@@ -10005,7 +10121,7 @@ function updateVliegen(dt){
   if(toets['KeyD'] || toets['ArrowRight']) vx += 1;
   if(toets['Space'] || touchSpring) vy += 1;
   if(toets['KeyC'] || toets['ControlLeft']) vy -= 1;
-  vx += joyVec.x; vz += joyVec.y;
+  vx += joyVec.x + padVec.x; vz += joyVec.y + padVec.y;
   const rent = toets['ShiftLeft'] || toets['ShiftRight'];
   const snel = (rent ? VLIEG_TURBO : VLIEG) * (adminSnel ? 1.6 : 1);
   const cp = Math.cos(pitch), sp = Math.sin(pitch);
@@ -10034,7 +10150,7 @@ function updateSpeler(dt){
   if(toets['KeyS'] || toets['ArrowDown'])  vz += 1;
   if(toets['KeyA'] || toets['ArrowLeft'])  vx -= 1;
   if(toets['KeyD'] || toets['ArrowRight']) vx += 1;
-  vx += joyVec.x; vz += joyVec.y;
+  vx += joyVec.x + padVec.x; vz += joyVec.y + padVec.y;
   const len = Math.hypot(vx, vz);
   const beweegt = len > 0.01;
   const rent = toets['ShiftLeft'] || toets['ShiftRight'];
@@ -12943,6 +13059,7 @@ addEventListener('keydown', e => { if(e.code === 'KeyT' && gestart && !(e.target
 
 function loop(nu){
   requestAnimationFrame(loop);
+  try { updatePad(); } catch(e){ if(!PAD.stuk){ PAD.stuk = true; console.warn('controller werkt niet', e); } }   // 🎮 (ook tijdens de pauze: ☰ = verder)
   if(gepauzeerd){ vorigeTijd = nu / 1000; return; }   // ⏸ LOAD OUT: alles staat stil, het laatste beeld blijft staan
   const t = nu / 1000;
   const dt = Math.min(0.05, t - vorigeTijd || 0.016);
